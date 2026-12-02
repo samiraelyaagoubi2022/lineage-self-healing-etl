@@ -1,0 +1,99 @@
+{
+ "panne": "H05",
+ "namespace": "projet_banc_H05",
+ "echecs": [
+  {
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_qualifiant_public_2026.build.run",
+   "noeud": "stg_education_qualifiant_public_2026",
+   "type": "run",
+   "erreur": "Runtime Error in model stg_education_qualifiant_public_2026 (models/staging/stg_education_qualifiant_public_2026.sql)\n  Binder Error: Referenced column \"LL_REG\" not found in FROM clause!\n  Candidate bindings: \"LL_PROV\", \"LL_COM\", \"NOM_ETABL\", \"NOM_ETABA\"\n  \n  LINE 9:     trim(\"LL_REG\")   as region,\n",
+   "racine": true
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes",
+   "noeud": "assert_staging_conserve_les_lignes",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
+   "noeud": "_provenance",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.dim_etablissement_education.build.test",
+   "noeud": "dim_etablissement_education",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
+   "noeud": "assert_empreinte_staging_egale_provenance",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test",
+   "noeud": "comparaison_versions_par_region",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
+   "noeud": "assert_ecart_versions_plausible",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement",
+   "noeud": "assert_pas_de_doublon_etablissement",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_qualifiant_public_2026.build.test",
+   "noeud": "stg_education_qualifiant_public_2026",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  }
+ ],
+ "causes": [
+  "education_qualifiant_public_2026"
+ ],
+ "perimetre_marquez": [
+  "comparaison_versions_par_region",
+  "dim_etablissement_education",
+  "stg_education_qualifiant_public_2026"
+ ],
+ "perimetre_dbt": [
+  "comparaison_versions_par_region",
+  "dim_etablissement_education",
+  "stg_education_qualifiant_public_2026"
+ ],
+ "provenance": [
+  "https://data.gov.ma/data/fr/dataset/17805f1b-6d88-41d5-ace9-bf0e4007e51f/resource/3ce45071-bbb1-49b4-b8b3-00065c3a0f2e/download/etablissement_publics_qualifiant_juillet-2026.xlsx",
+  "05b7d68815ab808b59594545f8a643763e2d98bfcdc29bcb48187d63ba69a0a1",
+  "2026-11-26 23:57:26",
+  "manual__2026-11-26T23:53:17+00:00",
+  "MENPS",
+  "Open Data Commons Open Database License (ODbL)"
+ ],
+ "job_ingestion": [
+  "ingestion_data_gov_ma.charger_fichier.education_qualifiant_public_2026"
+ ],
+ "verdict": "cause unique : raw.education_qualifiant_public_2026",
+ "comparaison": {
+  "noeud_ok": true,
+  "cause_ok": true,
+  "impact_manquant": []
+ }
+}

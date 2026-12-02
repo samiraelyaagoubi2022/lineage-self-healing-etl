@@ -36,13 +36,14 @@ def lancer_dbt(pid):
     tp = f"/tmp/banc_target_{pid}"
     shutil.rmtree(tp, ignore_errors=True)
     env = dict(os.environ, DUCKDB_PATH=ESSAI)
-    p = subprocess.run(
-        [DBT, "build", "--project-dir", PROJET, "--profiles-dir", PROJET,
-         "--target-path", tp, "--log-path", tp],
-        cwd=PROJET, env=env, capture_output=True, text=True, timeout=900,
-    )
+    cmd = [DBT, "build", "--project-dir", PROJET, "--profiles-dir", PROJET,
+           "--target-path", tp, "--log-path", tp]
+    if os.environ.get("BANC_OL"):   # lineage : dbt-ol, namespace propre a la panne
+        env["OPENLINEAGE_NAMESPACE"] = f"projet_banc_{pid}"
+        env["PATH"] = "/home/airflow/dbt_venv/bin:" + env.get("PATH", "")
+        cmd[0] = "/home/airflow/dbt_venv/bin/dbt-ol"
+    p = subprocess.run(cmd, cwd=PROJET, env=env, capture_output=True, text=True, timeout=900)
     return p, tp
-
 
 def lire_resultats(tp):
     f = f"{tp}/run_results.json"
