@@ -1,0 +1,5 @@
+{"panne": "H01", "tentative": 1, "cause": "ecart_inconnu", "regle": null, "decision": "escalader", "ts": "2026-12-02T10:31:13.798890+00:00"}
+{"panne": "H02", "tentative": 1, "cause": "colonne_renommee", "regle": "alias", "sql": "ALTER TABLE raw.\"education_primaire_public_2026\" RENAME COLUMN \"NOM_ETAB\" TO \"NOM_ETABL\"", "ts": "2026-12-02T10:31:28.483332+00:00"}
+{"panne": "H03", "tentative": 1, "cause": "valeurs_derivees", "regle": null, "decision": "escalader", "tests": ["relationships_stg_education_qualifiant_public_2023_region__region__ref_dim_region_"], "ts": "2026-12-02T10:31:54.838998+00:00"}
+{"panne": "H04", "tentative": 1, "cause": "type_modifie", "regle": "cast", "sql": "ALTER TABLE raw.\"education_prive_2023\" ALTER COLUMN \"COMMUNE\" SET DATA TYPE VARCHAR USING decode(\"COMMUNE\")", "ts": "2026-12-02T10:32:07.395098+00:00"}
+{"panne": "H05", "tentative": 1, "cause": "colonne_supprimee", "regle": null, "decision": "escalader", "ts": "2026-12-02T10:32:33.619410+00:00"}
