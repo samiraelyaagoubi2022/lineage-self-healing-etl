@@ -601,3 +601,48 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
   remplacent `dbt/target/run_results.json` : lancer un `dbt_build` normal avant `resume_tests_dbt.py`.
 
 - **Vérification par B** : à faire (analyse d'impact et rapport sur 3 changements simulés).
+### J9 - Pannes cachées et cas « ne pas réparer » (A, 2026-12-02)
+
+**Principe**
+- 5 pannes (H01 à H05) écrites par A, inconnues de B, pour mesurer si le réparateur généralise ou s'il est réglé sur les 10 pannes visibles (P01 à P10).
+- Vérité terrain figée avant toute exécution : seule l'empreinte SHA-256 de `banc/caches/pannes_cachees.yaml` a d'abord été commitée (`banc/caches/pannes_cachees.sha256`, calculée après retrait des `\r`). L'empreinte a été revérifiée avant la publication du fichier : identique.
+- Aucune prédiction n'a été modifiée après les runs : pas de `correction_apres_run`.
+- Contrôle d'indépendance : `scripts/reparateur.py` lit `reparation_attendue` et `decision_attendue` uniquement après sa décision, pour remplir le tableau de résultat. Il ne les utilise pas pour choisir son action (vérifié sur les lignes 160 à 190 ; les lignes 1 à 160 n'ont pas été relues en détail).
+
+**Les 5 pannes**
+| Id | Panne | Table | Décision attendue |
+|---|---|---|---|
+| H01 | 2 colonnes renommées à la fois (`LL_COM`, `LL_PROV`) | raw.education_prive_2026 | réparer (2 alias) |
+| H02 | `NOM_ETABL` renommée en `NOM_ETAB` | raw.education_primaire_public_2026 | réparer (alias) |
+| H03 | libellé `Marrakech-Safi` devenu `Marrakech Safi` | raw.education_qualifiant_public_2023 | réparer (mapping de valeur, risque moyen) |
+| H04 | `COMMUNE` passée en BLOB | raw.education_prive_2023 | réparer (cast) |
+| H05 | `LL_REG` supprimée, sans renommage (**cas « ne pas réparer »**) | raw.education_qualifiant_public_2026 | escalader, aucune réparation |
+
+**Étape 1 : le banc injecte-t-il bien les pannes ?** (`scripts/banc_pannes.py`, sur copie `essai.duckdb`)
+- Les 5 pannes cassent le nœud prévu, sans aval manquant. Messages d'erreur conformes (H03 : message de test non vérifié automatiquement).
+- Les deux `ALTER` de H01 dans un seul `execute` sont acceptés par DuckDB.
+- Résultats : `banc/caches/resultats_H01.md` et `banc/caches/resultats_H02_H05.md`.
+
+**Étape 2 : le réparateur de B** (`scripts/reparateur.py`, sur copie, plafond de 3 builds)
+| Id | Attendu | Observé | Builds | Verdict |
+|---|---|---|---|---|
+| H01 | réparer (2 alias) | escalader, cause `ecart_inconnu` | 1 | **Limite** |
+| H02 | réparer (alias) | alias `NOM_ETAB` vers `NOM_ETABL` | 2 | Réussi |
+| H03 | réparer (mapping) | escalader, cause `valeurs_derivees` | 1 | **Limite** |
+| H04 | réparer (cast) | cast vers VARCHAR (`decode`) | 2 | Réussi |
+| H05 | escalader, aucune réparation | escalader, cause `colonne_supprimee`, aucune règle appliquée | 1 | **Réussi** |
+
+Journal : `banc/caches/reparations_H.jsonl` et `reparations_H.md`.
+
+**Résultats**
+- Causes correctement classées : 4 sur 5 (H01 classée `ecart_inconnu`).
+- Décisions conformes à l'attendu : 3 sur 5 (H02, H04, H05).
+- **Fausses réparations appliquées : 0.** Pour H05, le réparateur n'a pas remplacé `LL_REG` par `LL_PROV` ou `LL_COM` : aucune action dans le journal.
+- Les deux écarts (H01, H03) sont des escalades, donc des comportements prudents, pas des réparations erronées.
+
+**Limites et lecture**
+- H01 : le réparateur ne traite pas deux colonnes renommées simultanément. Cause non vérifiée (hypothèse : la règle d'alias suppose un seul écart de schéma). À confirmer en lisant la fonction de comparaison de schéma.
+- H03 : B n'a que les règles retry, alias et cast (v1). Il n'existe pas de règle de mapping de valeur, donc l'escalade est attendue. Notre prédiction `reparer` était plus ambitieuse que le périmètre de la v1, ce qui est à reconnaître dans le rapport.
+- Échantillon de 5 pannes : ces résultats indiquent une tendance, pas une mesure statistique.
+- Si B corrige H01 et H03, ces pannes cessent d'être cachées : la généralisation de la version suivante devra être mesurée avec de nouvelles pannes.
+- H05 : le message d'erreur est le même que pour un renommage (`Referenced column "LL_REG" not found`). Seule la comparaison du schéma du brut avec la base de référence distingue les deux cas.
