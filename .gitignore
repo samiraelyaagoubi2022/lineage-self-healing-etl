@@ -26,3 +26,4 @@ __pycache__/
 *.pyo
 dbt/state_ref/
 dbt/essais/
+banc/caches/pannes_cachees.yaml
