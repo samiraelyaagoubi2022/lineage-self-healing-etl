@@ -151,7 +151,7 @@ elif not failed:
     res["verdict"] = f"aucun job FAILED dans {ns} ({len(tous)} jobs : etats {sorted({e for _, e in tous})})"
 else:
     # ---- 2) racines : on part des MODELES en echec ; un echec n'est pas la consequence d'un autre
-    base = [e for e in failed if e["type"] == "run"] or failed
+    base = ([e for e in failed if e["type"] == "run"] or [e for e in failed if e["erreur"]]    or failed)
     for e in base:
         e["amont_ds"], e["amont_jobs"] = amont(departs(e))
         e["amont_noms"] = {d.split(".")[-1] for d in e["amont_ds"]}
