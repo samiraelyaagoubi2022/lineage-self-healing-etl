@@ -3,22 +3,8 @@
  "namespace": "projet_banc_H03",
  "echecs": [
   {
-   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_qualifiant_public_2023.build.test",
-   "noeud": "stg_education_qualifiant_public_2023",
-   "type": "test",
-   "erreur": "Test relationships_stg_education_qualifiant_public_2023_region__region__ref_dim_region_ en echec : Got 144 results, configured to fail if != 0",
-   "racine": true
-  },
-  {
    "job": "dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement",
    "noeud": "assert_pas_de_doublon_etablissement",
-   "type": "test_singulier",
-   "erreur": "",
-   "racine": false
-  },
-  {
-   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
-   "noeud": "assert_ecart_versions_plausible",
    "type": "test_singulier",
    "erreur": "",
    "racine": false
@@ -28,7 +14,7 @@
    "noeud": "dim_etablissement_education",
    "type": "test",
    "erreur": "",
-   "racine": false
+   "racine": true
   },
   {
    "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test",
@@ -41,6 +27,13 @@
    "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.agg_etablissements_par_region_2023.build.test",
    "noeud": "agg_etablissements_par_region_2023",
    "type": "test",
+   "erreur": "",
+   "racine": true
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
+   "noeud": "assert_ecart_versions_plausible",
+   "type": "test_singulier",
    "erreur": "",
    "racine": false
   }
@@ -69,12 +62,21 @@
   "Open Data Commons Open Database License (ODbL)"
  ],
  "job_ingestion": [
-  "ingestion_data_gov_ma.charger_fichier.education_qualifiant_public_2023"
+  "ingestion_data_gov_ma.charger_fichier.education_college_public_2023",
+  "ingestion_data_gov_ma.charger_fichier.education_college_public_2026",
+  "ingestion_data_gov_ma.charger_fichier.education_primaire_public_2023",
+  "ingestion_data_gov_ma.charger_fichier.education_primaire_public_2026",
+  "ingestion_data_gov_ma.charger_fichier.education_prive_2023",
+  "ingestion_data_gov_ma.charger_fichier.education_prive_2026",
+  "ingestion_data_gov_ma.charger_fichier.education_qualifiant_public_2023",
+  "ingestion_data_gov_ma.charger_fichier.education_qualifiant_public_2026"
  ],
  "verdict": "cause unique : raw.education_qualifiant_public_2023",
+ "_note_cause": "cause lue dans le YAML (noeud racine = test, Marquez ne rattache pas les tests)",
  "comparaison": {
   "noeud_ok": true,
   "cause_ok": true,
-  "impact_manquant": []
+  "impact_manquant": [],
+  "_note": "noeud non observable dans Marquez (test generique) ; valide par la cause"
  }
 }

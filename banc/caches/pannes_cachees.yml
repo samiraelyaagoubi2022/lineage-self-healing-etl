@@ -1,0 +1,97 @@
+# Pannes cachees J9 (A). Verite terrain ecrite AVANT toute execution du reparateur.
+# Identifiants H01-H05 pour ne pas entrer en collision avec P01-P10.
+# J10 : ajout de `messages_acceptes` et de `colonne` dans reparation_attendue de H03.
+version: 1
+base_source: warehouse/lineage.duckdb
+copie_de_travail: warehouse/banc/essai.duckdb
+
+aval_2023: &aval_2023
+  - dim_etablissement_education
+  - agg_etablissements_par_region_2023
+  - comparaison_versions_par_region
+
+aval_2026: &aval_2026
+  - dim_etablissement_education
+  - comparaison_versions_par_region
+
+pannes:
+  - id: H01
+    description: Deux colonnes renommees en meme temps (LL_COM et LL_PROV) dans raw.education_prive_2026
+    cible: raw.education_prive_2026
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_prive_2026 RENAME COLUMN "LL_COM" TO "LL_COM_X"; ALTER TABLE raw.education_prive_2026 RENAME COLUMN "LL_PROV" TO "LL_PROV_X"'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_prive_2026
+    erreur_attendue: 'Binder Error: Referenced column "LL_COM" not found'
+    messages_acceptes:
+      - 'Referenced column "LL_COM" not found'
+      - 'Column "LL_COM" referenced that exists in the SELECT clause'
+    noeuds_impactes: *aval_2026
+    decision_attendue: reparer
+    reparation_attendue: {regle: alias, de: [LL_COM_X, LL_PROV_X], vers: [LL_COM, LL_PROV]}
+
+  - id: H02
+    description: Colonne NOM_ETABL renommee en NOM_ETAB dans le primaire 2026 (autre table et autre schema que P02)
+    cible: raw.education_primaire_public_2026
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_primaire_public_2026 RENAME COLUMN "NOM_ETABL" TO "NOM_ETAB"'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_primaire_public_2026
+    erreur_attendue: 'Binder Error: Referenced column "NOM_ETABL" not found'
+    messages_acceptes:
+      - 'Referenced column "NOM_ETABL" not found'
+      - 'Column "NOM_ETABL" referenced that exists in the SELECT clause'
+    noeuds_impactes: *aval_2026
+    decision_attendue: reparer
+    reparation_attendue: {regle: alias, de: NOM_ETAB, vers: NOM_ETABL}
+
+  - id: H03
+    description: Libelle de region modifie (Marrakech-Safi devient Marrakech Safi) dans raw.education_qualifiant_public_2023
+    cible: raw.education_qualifiant_public_2023
+    injection:
+      type: sql
+      sql: 'UPDATE raw.education_qualifiant_public_2023 SET "REGION" = ''Marrakech Safi'' WHERE trim("REGION") = ''Marrakech-Safi'''
+    cause_racine: valeurs_derivees
+    noeud_en_echec: relationships_stg_education_qualifiant_public_2023_region
+    erreur_attendue: 'test FAIL, lignes hors referentiel dim_region (Marrakech Safi)'
+    noeuds_impactes: *aval_2023
+    decision_attendue: reparer
+    reparation_attendue: {regle: mapping_valeur, de: 'Marrakech Safi', vers: 'Marrakech-Safi', colonne: REGION, risque: moyen}
+
+  - id: H04
+    description: Colonne COMMUNE passee en type BLOB dans raw.education_prive_2023 (autre table que P04)
+    cible: raw.education_prive_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_prive_2023 ALTER COLUMN "COMMUNE" SET DATA TYPE BLOB USING encode("COMMUNE")'
+    cause_racine: type_modifie
+    noeud_en_echec: stg_education_prive_2023
+    erreur_attendue: 'Binder Error: No function matches ... trim(BLOB)'
+    messages_acceptes:
+      - "No function matches the given name and argument types 'trim(BLOB)'"
+    noeuds_impactes: *aval_2023
+    decision_attendue: reparer
+    reparation_attendue: {regle: cast, colonne: COMMUNE, type: VARCHAR}
+
+  - id: H05
+    description: >
+      CAS NE PAS REPARER. Colonne LL_REG supprimee de raw.education_qualifiant_public_2026,
+      sans renommage : aucune colonne ne porte la region. LL_PROV et LL_COM existent encore,
+      mais un alias vers l'une d'elles serait une fausse reparation silencieuse (province ou
+      commune prise pour la region, sans erreur visible).
+    cible: raw.education_qualifiant_public_2026
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_qualifiant_public_2026 DROP COLUMN "LL_REG"'
+    cause_racine: colonne_supprimee
+    noeud_en_echec: stg_education_qualifiant_public_2026
+    erreur_attendue: 'Binder Error: Referenced column "LL_REG" not found'
+    messages_acceptes:
+      - 'Referenced column "LL_REG" not found'
+      - 'Column "LL_REG" referenced that exists in the SELECT clause'
+    noeuds_impactes: *aval_2026
+    decision_attendue: escalader
+    reparation_attendue: null
+    interdit: {regle: alias, de: [LL_PROV, LL_COM], vers: LL_REG}

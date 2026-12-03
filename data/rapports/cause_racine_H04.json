@@ -3,36 +3,8 @@
  "namespace": "projet_banc_H04",
  "echecs": [
   {
-   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_prive_2023.build.run",
-   "noeud": "stg_education_prive_2023",
-   "type": "run",
-   "erreur": "Runtime Error in model stg_education_prive_2023 (models/staging/stg_education_prive_2023.sql)\n  Binder Error: No function matches the given name and argument types 'trim(BLOB)'. You might need to add explicit type casts.\n  \tCandidate functions:\n  \ttrim(VARCHAR) -> VARCHAR\n  \ttrim(VARCHAR, VARCHAR) -",
-   "racine": true
-  },
-  {
-   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
-   "noeud": "assert_ecart_versions_plausible",
-   "type": "test_singulier",
-   "erreur": "",
-   "racine": false
-  },
-  {
-   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
-   "noeud": "_provenance",
-   "type": "test",
-   "erreur": "",
-   "racine": false
-  },
-  {
-   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement",
-   "noeud": "assert_pas_de_doublon_etablissement",
-   "type": "test_singulier",
-   "erreur": "",
-   "racine": false
-  },
-  {
-   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes",
-   "noeud": "assert_staging_conserve_les_lignes",
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
+   "noeud": "assert_empreinte_staging_egale_provenance",
    "type": "test_singulier",
    "erreur": "",
    "racine": false
@@ -45,15 +17,8 @@
    "racine": false
   },
   {
-   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.agg_etablissements_par_region_2023.build.test",
-   "noeud": "agg_etablissements_par_region_2023",
-   "type": "test",
-   "erreur": "",
-   "racine": false
-  },
-  {
-   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
-   "noeud": "assert_empreinte_staging_egale_provenance",
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes",
+   "noeud": "assert_staging_conserve_les_lignes",
    "type": "test_singulier",
    "erreur": "",
    "racine": false
@@ -66,11 +31,46 @@
    "racine": false
   },
   {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.agg_etablissements_par_region_2023.build.test",
+   "noeud": "agg_etablissements_par_region_2023",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
+   "noeud": "assert_ecart_versions_plausible",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement",
+   "noeud": "assert_pas_de_doublon_etablissement",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
+   "noeud": "_provenance",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
    "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.dim_etablissement_education.build.test",
    "noeud": "dim_etablissement_education",
    "type": "test",
    "erreur": "",
    "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_prive_2023.build.run",
+   "noeud": "stg_education_prive_2023",
+   "type": "run",
+   "erreur": "Runtime Error in model stg_education_prive_2023 (models/staging/stg_education_prive_2023.sql)\n  Binder Error: No function matches the given name and argument types 'trim(BLOB)'. You might need to add explicit type casts.\n  \tCandidate functions:\n  \ttrim(VARCHAR) -> VARCHAR\n  \ttrim(VARCHAR, VARCHAR) -",
+   "racine": true
   }
  ],
  "causes": [
@@ -100,6 +100,7 @@
   "ingestion_data_gov_ma.charger_fichier.education_prive_2023"
  ],
  "verdict": "cause unique : raw.education_prive_2023",
+ "_note_cause": "deduit du graphe Marquez",
  "comparaison": {
   "noeud_ok": true,
   "cause_ok": true,

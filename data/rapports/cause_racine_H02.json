@@ -3,13 +3,6 @@
  "namespace": "projet_banc_H02",
  "echecs": [
   {
-   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_primaire_public_2026.build.run",
-   "noeud": "stg_education_primaire_public_2026",
-   "type": "run",
-   "erreur": "Runtime Error in model stg_education_primaire_public_2026 (models/staging/stg_education_primaire_public_2026.sql)\n  Binder Error: Referenced column \"NOM_ETABL\" not found in FROM clause!\n  Candidate bindings: \"NOM_ETAB\", \"NOM_ETABA\", \"LL_REG\", \"LL_COM\"\n  \n  LINE 6:     trim(\"NOM_ETABL\") as etablissem",
-   "racine": true
-  },
-  {
    "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
    "noeud": "assert_empreinte_staging_egale_provenance",
    "type": "test_singulier",
@@ -20,6 +13,13 @@
    "job": "dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes",
    "noeud": "assert_staging_conserve_les_lignes",
    "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test",
+   "noeud": "comparaison_versions_par_region",
+   "type": "test",
    "erreur": "",
    "racine": false
   },
@@ -59,11 +59,11 @@
    "racine": false
   },
   {
-   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test",
-   "noeud": "comparaison_versions_par_region",
-   "type": "test",
-   "erreur": "",
-   "racine": false
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_primaire_public_2026.build.run",
+   "noeud": "stg_education_primaire_public_2026",
+   "type": "run",
+   "erreur": "Runtime Error in model stg_education_primaire_public_2026 (models/staging/stg_education_primaire_public_2026.sql)\n  Binder Error: Referenced column \"NOM_ETABL\" not found in FROM clause!\n  Candidate bindings: \"NOM_ETAB\", \"NOM_ETABA\", \"LL_REG\", \"LL_COM\"\n  \n  LINE 6:     trim(\"NOM_ETABL\") as etablissem",
+   "racine": true
   }
  ],
  "causes": [
@@ -91,6 +91,7 @@
   "ingestion_data_gov_ma.charger_fichier.education_primaire_public_2026"
  ],
  "verdict": "cause unique : raw.education_primaire_public_2026",
+ "_note_cause": "deduit du graphe Marquez",
  "comparaison": {
   "noeud_ok": true,
   "cause_ok": true,

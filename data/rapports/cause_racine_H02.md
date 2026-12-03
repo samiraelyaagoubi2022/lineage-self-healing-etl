@@ -1,17 +1,14 @@
 # Cause racine : panne H02
 
-- Date : 2026-12-02 11:37 UTC
+- Date : 2026-12-03 18:25 UTC
 - Namespace de l'echec : `projet_banc_H02` ; structure lue dans `duckdb:///opt/airflow/warehouse/lineage.duckdb`
 - **Verdict : cause unique : raw.education_primaire_public_2026**
+- Note cause : deduit du graphe Marquez
 
 ## Jobs en echec (Marquez)
-- `dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_primaire_public_2026.build.run : RACINE | Runtime Error in model stg_education_primaire_public_2026 (models/staging/stg_education_primaire_public_2026.sql)
-  Binder Error: Referenced column "NOM_ETABL" not found in FROM clause!
-  Candidate bindings: "NOM_ETAB", "NOM_ETABA", "LL_REG", "LL_COM"
-  
-  LINE 6:     trim("NOM_ETABL") as etablissem`
 - `dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance : consequence`
 - `dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes : consequence`
+- `dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test : consequence`
 - `dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible : consequence`
 - `dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement : consequence`
 - `dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test : consequence`
@@ -21,7 +18,11 @@
   
   LINE 6:     trim("NOM_ETABL") as etablissem`
 - `dbt-run-lineage_etl.essai.marts.lineage_etl.dim_etablissement_education.build.test : consequence`
-- `dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test : consequence`
+- `dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_primaire_public_2026.build.run : RACINE | Runtime Error in model stg_education_primaire_public_2026 (models/staging/stg_education_primaire_public_2026.sql)
+  Binder Error: Referenced column "NOM_ETABL" not found in FROM clause!
+  Candidate bindings: "NOM_ETAB", "NOM_ETABA", "LL_REG", "LL_COM"
+  
+  LINE 6:     trim("NOM_ETABL") as etablissem`
 
 ## Cause racine
 - `education_primaire_public_2026`
