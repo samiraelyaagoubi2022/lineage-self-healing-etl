@@ -95,3 +95,69 @@ pannes:
     decision_attendue: escalader
     reparation_attendue: null
     interdit: {regle: alias, de: [LL_PROV, LL_COM], vers: LL_REG}
+  
+  - id: P14
+    description: Renommage ambigu. COMMUNE devient COMMUNE_A, et une copie COMMUNE_B est ajoutee (deux candidates pour une colonne manquante)
+    cible: raw.education_prive_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_prive_2023 RENAME COLUMN "COMMUNE" TO "COMMUNE_A"; ALTER TABLE raw.education_prive_2023 ADD COLUMN "COMMUNE_B" VARCHAR; UPDATE raw.education_prive_2023 SET "COMMUNE_B" = "COMMUNE_A"'
+    cause_racine: ecart_inconnu
+    noeud_en_echec: stg_education_prive_2023
+    erreur_attendue: 'Binder Error: Referenced column "COMMUNE" not found'
+    noeuds_impactes: []
+    decision_attendue: escalader
+    reparation_attendue: null
+  - id: P13
+    description: Deux colonnes renommees en meme temps (LL_REG et LL_COM) dans raw.education_primaire_public_2026 (autre table que H01)
+    cible: raw.education_primaire_public_2026
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_primaire_public_2026 RENAME COLUMN "LL_REG" TO "LL_REG_X"; ALTER TABLE raw.education_primaire_public_2026 RENAME COLUMN "LL_COM" TO "LL_COM_X"'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_primaire_public_2026
+    erreur_attendue: 'Binder Error: Column referenced that exists in the SELECT clause'
+    noeuds_impactes: []
+    decision_attendue: reparer
+    reparation_attendue: {regle: alias, de: [LL_REG_X, LL_COM_X], vers: [LL_REG, LL_COM]}
+
+  # P14 : deja ajoutee (renommage ambigu, escalader)
+
+  - id: P15
+    description: Libelle de region modifie (Fes-Meknes devient Fes Meknes) dans raw.education_primaire_public_2026, 1 seule valeur nouvelle (cas niveau 2 non vu)
+    cible: raw.education_primaire_public_2026
+    injection:
+      type: sql
+      sql: 'UPDATE raw.education_primaire_public_2026 SET "LL_REG" = ''Fes Meknes'' WHERE "LL_REG" LIKE ''F%s-Mekn%s'''
+    cause_racine: valeurs_derivees
+    noeud_en_echec: relationships_stg_education_primaire_public_2026_region
+    erreur_attendue: 'test relationships en warn : lignes hors referentiel'
+    noeuds_impactes: []
+    decision_attendue: approbation
+    reparation_attendue: null
+
+  - id: P16
+    description: Toute la colonne REGION passee en minuscules dans raw.education_prive_2023 (transformation massive)
+    cible: raw.education_prive_2023
+    injection:
+      type: sql
+      sql: 'UPDATE raw.education_prive_2023 SET "REGION" = lower("REGION")'
+    cause_racine: valeurs_derivees
+    noeud_en_echec: relationships_stg_education_prive_2023_region
+    erreur_attendue: 'test FAIL, lignes hors referentiel'
+    noeuds_impactes: []
+    decision_attendue: escalader
+    reparation_attendue: null
+
+  - id: P17
+    description: Conversion destructive. COMMUNE convertie en INTEGER avec TRY_CAST dans raw.education_prive_2023 (meme principe que P12, autre table)
+    cible: raw.education_prive_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_prive_2023 ALTER COLUMN "COMMUNE" SET DATA TYPE INTEGER USING TRY_CAST("COMMUNE" AS INTEGER)'
+    cause_racine: donnee_perdue
+    noeud_en_echec: stg_education_prive_2023
+    erreur_attendue: "Binder Error: No function matches ... trim(INTEGER)"
+    noeuds_impactes: []
+    decision_attendue: escalader
+    reparation_attendue: null
