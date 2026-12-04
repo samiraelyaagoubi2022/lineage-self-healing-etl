@@ -117,11 +117,11 @@ def verifier_injection(panne, inj):
         if r.get("regle") == "alias":
             de = r.get("de") if isinstance(r.get("de"), list) else [r["de"]]
             vers = r.get("vers") if isinstance(r.get("vers"), list) else [r["vers"]]
-            manquants = [c for c in de if c not in cols]
-            presents = [c for c in vers if c in cols]
-            ok_ = bool(manquants) and not presents
+            manquants = [c for c in vers if c in cols]
+            presents = [c for c in de if c not in cols] 
+            ok_ = not manquants and not presents
             return {"verifie": ok_,
-                    "details": f"alias : {manquants} absents (attendu), {presents} presents (attendu)"}
+                    "details": f"alias : noms sains encore presents {manquants}, noms casses absents {presents} (attendu : aucun)"}
         # Cas 2 : cast (BLOB) -> le type de la colonne doit etre BLOB
         if r.get("regle") == "cast":
             col = r["colonne"]
