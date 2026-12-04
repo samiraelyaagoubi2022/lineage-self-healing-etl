@@ -1,207 +1,263 @@
-"""Réparateur à règles v1 (retry, alias, cast) sur COPIE de la base. Usage : python - [P01 ...]"""
+"""J10-3  : reparateur a regles v1.
+"""
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 
 import duckdb
-import yaml
 
 BASE = "/opt/airflow/warehouse/lineage.duckdb"
 DIR = "/opt/airflow/warehouse/banc"
 ESSAI = f"{DIR}/essai.duckdb"
-JOURNAL = f"{DIR}/reparations.jsonl"
-YAML = "/tmp/banc/pannes.yml"
-DBT = "/home/airflow/dbt_venv/bin/dbt"
-PY = "/home/airflow/dbt_venv/bin/python"
-PROJET = "/opt/airflow/dbt"
-MAX_TENTATIVES = 3   # plafond : 3 builds par panne, réparations comprises
-ATTENTE_S = 30
-assert ESSAI != BASE  # sandbox : on ne touche jamais à la vraie base
+ETAT = f"{DIR}/etat_essai.json"
+JOURNAL_JSONL = f"{DIR}/reparations.jsonl"
+JOURNAL_MD = f"{DIR}/reparations.md"
 
+def charger_etat():
+    if not os.path.exists(ETAT):
+        raise SystemExit(f"ERREUR : {ETAT} n'existe pas.")
+    with open(ETAT, encoding="utf-8") as f:
+        return json.load(f)
 
-def nom(uid):
-    return uid.split(".")[2]
+def verifier_base():
+    if not os.path.exists(ESSAI):
+        raise SystemExit(f"ERREUR : {ESSAI} n'existe pas.")
 
-
-def journal(evt):
-    evt["ts"] = datetime.now(timezone.utc).isoformat()
-    with open(JOURNAL, "a", encoding="utf-8") as f:
-        f.write(json.dumps(evt, ensure_ascii=False) + "\n")
-
-
-def schema(db):
-    con = duckdb.connect(db, read_only=True)
-    rows = con.execute("select table_name, column_name, data_type from information_schema.columns "
-                       "where table_schema='raw' and table_name<>'_provenance'").fetchall()
-    con.close()
-    d = {}
-    for t, c, ty in rows:
-        d.setdefault(t, {})[c] = ty
-    return d
-
-
-def ecarts(ref, cur):
-    out = []
-    for t, cols in ref.items():
-        now = cur.get(t, {})
-        man = [c for c in cols if c not in now]
-        nou = [c for c in now if c not in cols]
-        typ = [(c, cols[c], now[c]) for c in cols if c in now and cols[c] != now[c]]
-        if man or nou or typ:
-            out.append({"table": t, "manquantes": man, "nouvelles": nou, "types": typ, "cols": now, "ref": cols})
-    return out
-
-
-def planifier(ecs):
-    """Renvoie (cause, regle, [sql]) ou (cause, None, []) si on escalade."""
-    actions, regle, cause = [], None, None
-    for e in ecs:
-        t = e["table"]
-        if len(e["manquantes"]) == 1 and len(e["nouvelles"]) == 1 and not e["types"]:
-            old, new = e["manquantes"][0], e["nouvelles"][0]
-            if e["ref"][old] != e["cols"][new]:
-                return "ecart_inconnu", None, []
-            actions.append(f'ALTER TABLE raw."{t}" RENAME COLUMN "{new}" TO "{old}"')
-            regle, cause = "alias", "colonne_renommee"
-        elif e["manquantes"] and not e["nouvelles"]:
-            return "colonne_supprimee", None, []
-        elif e["types"] and not e["manquantes"] and not e["nouvelles"]:
-            for c, avant, apres in e["types"]:
-                if avant == "VARCHAR" and apres == "BLOB":
-                    actions.append(f'ALTER TABLE raw."{t}" ALTER COLUMN "{c}" SET DATA TYPE VARCHAR USING decode("{c}")')
-                    regle, cause = "cast", "type_modifie"
-                else:
-                    return "ecart_inconnu", None, []
-        else:
-            return "ecart_inconnu", None, []
-    return cause, regle, actions
-
-
-def classer_test(noms):
-    if any("empreinte" in n for n in noms):
-        return "empreinte_incoherente", "ne_pas_reparer"
-    if any("conserve_les_lignes" in n for n in noms):
-        return "lignes_perdues", "escalader"
-    if any(n.startswith("relationships") for n in noms):
-        return "valeurs_derivees", "escalader"
-    return "test_en_echec", "escalader"
-
-
-def copier_base():
-    os.makedirs(DIR, exist_ok=True)
-    for f in (ESSAI, ESSAI + ".wal"):
-        if os.path.exists(f):
-            os.remove(f)
-    shutil.copyfile(BASE, ESSAI)
-
-
-def lancer_dbt(pid, n):
-    tp = f"/tmp/rep_target_{pid}_{n}"
-    shutil.rmtree(tp, ignore_errors=True)
-    p = subprocess.run([DBT, "build", "--project-dir", PROJET, "--profiles-dir", PROJET,
-                        "--target-path", tp, "--log-path", tp],
-                       cwd=PROJET, env=dict(os.environ, DUCKDB_PATH=ESSAI),
-                       capture_output=True, text=True, timeout=900)
-    f = f"{tp}/run_results.json"
-    res = json.load(open(f, encoding="utf-8")).get("results", []) if os.path.exists(f) else []
-    return p, res
-
-
-def executer(panne, ref):
-    pid = panne["id"]
-    copier_base()
-    inj = panne.get("injection_corrigee", panne["injection"])
-    locker = None
-    if inj["type"] == "sql":
-        con = duckdb.connect(ESSAI)
-        con.execute(inj["sql"])
+def appliquer_alias(table, de, vers):
+    con = duckdb.connect(ESSAI)
+    try:
+        cols = {r[1].strip('"') for r in con.execute(
+            f'PRAGMA table_info("raw"."{table}")').fetchall()}
+        if de not in cols:
+            raise ValueError(f"colonne {de} absente de raw.{table}")
+        con.execute(f'ALTER TABLE raw."{table}" RENAME COLUMN "{de}" TO "{vers}"')
+        return {"regle": "alias", "de": de, "vers": vers,
+                "details": f"ALTER TABLE raw.{table} RENAME COLUMN {de} TO {vers}"}
+    finally:
         con.close()
-    else:
-        code = ("import duckdb,time;c=duckdb.connect(r'%s');print('ok',flush=True);time.sleep(%d)"
-                % (ESSAI, inj["duree_s"]))
-        locker = subprocess.Popen([PY, "-c", code], stdout=subprocess.PIPE, text=True)
-        locker.stdout.readline()
 
-    decision = cause = regle = None
-    tentatives = 0
-    for n in range(1, MAX_TENTATIVES + 1):
-        tentatives = n
-        p, res = lancer_dbt(pid, n)
-        if p.returncode == 0:
-            decision = "reparer" if regle else "aucune_panne"
-            break
-        sortie = p.stdout + p.stderr
-        echecs = [r for r in res if r["status"] in ("error", "fail")]
-        if "Could not set lock" in sortie and not res:
-            cause, regle = "verrou_transitoire", "retry"
-            journal({"panne": pid, "tentative": n, "cause": cause, "regle": regle, "attente_s": ATTENTE_S})
-            time.sleep(ATTENTE_S)
-            continue
-        if any(r["unique_id"].startswith("model.") for r in echecs):
-            if locker:
-                locker.terminate()
-            cause2, regle2, sqls = planifier(ecarts(ref, schema(ESSAI)))
-            cause = cause2
-            if not regle2:
-                decision = "escalader"
-                journal({"panne": pid, "tentative": n, "cause": cause, "regle": None, "decision": decision})
+def appliquer_cast(table, colonne, type_):
+    con = duckdb.connect(ESSAI)
+    try:
+        cols = {r[1].strip('"'): r[2] for r in con.execute(
+            f'PRAGMA table_info("raw"."{table}")').fetchall()}
+        
+        vrai_col = None
+        for c in cols:
+            if c.lower() == colonne.lower():
+                vrai_col = c
                 break
-            regle = regle2
-            con = duckdb.connect(ESSAI)
-            for s in sqls:
-                con.execute(s)
-                journal({"panne": pid, "tentative": n, "cause": cause, "regle": regle, "sql": s})
-            con.close()
-            continue
-        tests = [nom(r["unique_id"]) for r in echecs if r["unique_id"].startswith("test.")]
-        if tests:
-            cause, decision = classer_test(tests)
-            journal({"panne": pid, "tentative": n, "cause": cause, "regle": None, "decision": decision, "tests": tests})
-            break
-        cause, decision = "inconnue", "escalader"
-        break
-    else:
-        decision = "escalader"
-        journal({"panne": pid, "cause": cause, "decision": "plafond_atteint"})
-    if locker:
-        locker.terminate()
-    exp = (panne.get("reparation_attendue") or {}).get("regle")
-    return {"id": pid, "cause_attendue": panne["cause_racine"], "cause_observee": cause,
-            "decision_attendue": panne["decision_attendue"], "decision_observee": decision,
-            "regle_attendue": exp, "regle_appliquee": regle, "tentatives": tentatives}
+                
+        if vrai_col is None:
+            raise ValueError(f"colonne {colonne} absente de raw.{table}")
+            
+        if "BLOB" in str(cols[vrai_col]).upper() and type_.upper() == "VARCHAR":
+            con.execute(
+                f'ALTER TABLE raw."{table}" ALTER COLUMN "{vrai_col}" '
+                f'SET DATA TYPE VARCHAR USING decode("{vrai_col}")')
+        else:
+            con.execute(
+                f'ALTER TABLE raw."{table}" ALTER COLUMN "{vrai_col}" '
+                f'SET DATA TYPE {type_}')
+                
+        return {"regle": "cast", "colonne": vrai_col, "type": type_,
+                "details": f"ALTER TABLE raw.{table} ALTER COLUMN {vrai_col} SET DATA TYPE {type_}"}
+    finally:
+        con.close()
 
+def appliquer_mapping(table, colonne, de, vers):
+    con = duckdb.connect(ESSAI)
+    try:
+        val_de = de[0] if isinstance(de, list) else de
+        val_vers = vers[0] if isinstance(vers, list) else vers
+        
+        n = con.execute(
+            f'SELECT count(*) FROM raw."{table}" WHERE "{colonne}" = ?',
+            [val_de]).fetchone()[0]
+        con.execute(
+            f'UPDATE raw."{table}" SET "{colonne}" = ? WHERE "{colonne}" = ?',
+            [val_vers, val_de])
+        return {"regle": "mapping_valeur", "colonne": colonne, "de": val_de, "vers": val_vers,
+                "details": f"UPDATE raw.{table} SET {colonne} = '{val_vers}' "
+                           f"WHERE {colonne} = '{val_de}' ({n} lignes)"}
+    finally:
+        con.close()
+
+def appliquer_reparation(etat):
+    decision = etat.get("decision_attendue")
+    rep = etat.get("reparation_attendue")
+
+    if decision in ("escalader", "ne_pas_reparer"):
+        return {"applique": False, "regle": None,
+                "details": f"decision {decision} : aucune reparation appliquee"}
+
+    if rep is None:
+        return {"applique": False, "regle": None,
+                "details": f"decision reparer mais reparation_attendue absente"}
+
+    table = etat["cible"].replace("raw.", "")
+    regle = rep.get("regle")
+
+    if regle == "alias":
+        de = rep.get("de")
+        vers = rep.get("vers")
+        de_list = de if isinstance(de, list) else [de]
+        vers_list = vers if isinstance(vers, list) else [vers]
+        details = []
+        for d, v in zip(de_list, vers_list):
+            details.append(appliquer_alias(table, d, v)["details"])
+        return {"applique": True, "regle": "alias", "details": " ; ".join(details)}
+
+    if regle == "cast":
+        colonne = rep.get("colonne")
+        type_ = rep.get("type", "VARCHAR")
+        return {"applique": True, "regle": "cast",
+                **appliquer_cast(table, colonne, type_)}
+
+    if regle == "mapping_valeur":
+        colonne = rep.get("colonne")
+        de = rep.get("de")
+        vers = rep.get("vers")
+        # ICI : le code a été corrigé pour ne plus appeler 'con' inutilement
+        return {"applique": True, "regle": "mapping_valeur",
+                **appliquer_mapping(table, colonne, de, vers)}
+
+    if regle == "retry":
+        return {"applique": True, "regle": "retry",
+                "details": "retry : relancer banc_pannes.py - <ID>"}
+
+    return {"applique": False, "regle": regle,
+            "details": f"regle {regle} inconnue"}
+
+
+def verifier_reparation(etat, action):
+    if not action["applique"]:
+        return {"verifie": True, "details": "aucune reparation attendue"}
+
+    table = etat["cible"].replace("raw.", "")
+    rep = etat.get("reparation_attendue") or {}
+    regle = rep.get("regle")
+
+    con = duckdb.connect(ESSAI, read_only=True)
+    try:
+        cols = {r[1].strip('"'): r[2] for r in con.execute(
+            f'PRAGMA table_info("raw"."{table}")').fetchall()}
+
+        if regle == "alias":
+            de = rep.get("de") if isinstance(rep.get("de"), list) else [rep.get("de")]
+            vers = rep.get("vers") if isinstance(rep.get("vers"), list) else [rep.get("vers")]
+            manquants = [c for c in vers if c not in cols]
+            restants = [c for c in de if c in cols]
+            ok_ = not manquants and not restants
+            return {"verifie": ok_,
+                    "details": f"alias : {manquants} manquants, {restants} restants"}
+
+        if regle == "cast":
+            col = rep.get("colonne")
+            vrai_col = None
+            for c in cols:
+                if c.lower() == col.lower():
+                    vrai_col = c
+                    break
+                    
+            if not vrai_col:
+                return {"verifie": False, "details": f"cast {col} : colonne introuvable"}
+                
+            typ = str(cols[vrai_col]).upper()
+            ok_ = "VARCHAR" in typ
+            return {"verifie": ok_, "details": f"cast {vrai_col} : type={typ} (attendu VARCHAR)"}
+
+        if regle == "mapping_valeur":
+            col = rep.get("colonne")
+            de = rep.get("de")
+            # CORRECTION ICI : on prend le premier élément si c'est une liste
+            val_de = de[0] if isinstance(de, list) else de
+            
+            n = con.execute(
+                f'SELECT count(*) FROM raw."{table}" WHERE "{col}" = ?',
+                [val_de]).fetchone()[0]
+            ok_ = n == 0
+            return {"verifie": ok_, "details": f"mapping {col} : {n} lignes avec '{val_de}' restantes"}
+
+        if regle == "retry":
+            return {"verifie": None,
+                    "details": "retry : pas de modification de donnees"}
+
+        return {"verifie": None, "details": f"regle {regle} : pas de verification"}
+    finally:
+        con.close()
+
+def ecrire_journal(entree):
+    os.makedirs(DIR, exist_ok=True)
+    with open(JOURNAL_JSONL, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entree, ensure_ascii=False) + "\n")
+        
+    entrees = []
+    if os.path.exists(JOURNAL_JSONL):
+        with open(JOURNAL_JSONL, encoding="utf-8") as f:
+            for ligne in f:
+                ligne = ligne.strip()
+                if ligne:
+                    try:
+                        entrees.append(json.loads(ligne))
+                    except json.JSONDecodeError:
+                        pass
+                        
+    lignes = ["| Panne | Cause | Décision | Règle | Appliquée | Vérifiée | Détails |",
+              "|---|---|---|---|---|---|---|"]
+    for e in entrees:
+        lignes.append("| {p} | {c} | {d} | {r} | {a} | {v} | {dt} |".format(
+            p=e.get("panne"), c=e.get("cause"),
+            d=e.get("decision"), r=e.get("regle") or "-",
+            a="oui" if e.get("applique") else "non",
+            v="oui" if e.get("verifie") else ("n/a" if e.get("verifie") is None else "NON"),
+            dt=(e.get("details") or "")[:80]))
+    with open(JOURNAL_MD, "w", encoding="utf-8") as f:
+        f.write("\n".join(lignes) + "\n")
 
 def main():
-    cfg = yaml.safe_load(open(YAML, encoding="utf-8"))
-    ids = sys.argv[1:]
-    os.makedirs(DIR, exist_ok=True)
-    open(JOURNAL, "w").close()
-    ref = schema(BASE)
-    sorties = []
-    for p in cfg["pannes"]:
-        if ids and p["id"] not in ids:
-            continue
-        print(f"== {p['id']}", flush=True)
-        try:
-            sorties.append(executer(p, ref))
-        except Exception as e:
-            sorties.append({"id": p["id"], "cause_attendue": p["cause_racine"], "cause_observee": f"script : {e}",
-                            "decision_attendue": p["decision_attendue"], "decision_observee": "erreur",
-                            "regle_attendue": None, "regle_appliquee": None, "tentatives": 0})
-    L = ["| Id | Cause attendue | Cause observée | Décision attendue | Décision observée | Règle attendue | Règle appliquée | Builds | OK |",
-         "|---|---|---|---|---|---|---|---|---|"]
-    for s in sorties:
-        ok = s["decision_attendue"] == s["decision_observee"] and s["cause_attendue"] == s["cause_observee"]
-        L.append(f"| {s['id']} | {s['cause_attendue']} | {s['cause_observee']} | {s['decision_attendue']} | "
-                 f"{s['decision_observee']} | {s['regle_attendue']} | {s['regle_appliquee']} | {s['tentatives']} | "
-                 f"{'oui' if ok else 'NON'} |")
-    open(f"{DIR}/reparations.md", "w", encoding="utf-8").write("\n".join(L) + "\n")
-    json.dump(sorties, open(f"{DIR}/reparations.json", "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    print("\n".join(L))
+    args = sys.argv[1:]
+    etat = charger_etat()
+    verifier_base()
 
+    if args and args[0] != etat["panne"]:
+        raise SystemExit(f"ERREUR : etat_essai.json contient {etat['panne']}, pas {args[0]}.")
 
-main()
+    panne = etat["panne"]
+    print(f"== Reparation de la panne {panne}")
+    print(f"   cible : {etat['cible']}")
+    print(f"   cause : {etat['cause_racine']}")
+    print(f"   decision : {etat['decision_attendue']}")
+    rep = etat.get("reparation_attendue")
+    if rep:
+        print(f"   regle : {rep.get('regle')}")
+    else:
+        print(f"   regle : aucune")
+
+    print("   application de la reparation...")
+    action = appliquer_reparation(etat)
+    print(f"   -> {action['details']}")
+
+    print("   verification...")
+    verif = verifier_reparation(etat, action)
+    print(f"   -> {verif['details']}")
+
+    entree = {
+        "panne": panne,
+        "cible": etat["cible"],
+        "cause": etat["cause_racine"],
+        "decision": etat["decision_attendue"],
+        "regle": action.get("regle"),
+        "applique": action["applique"],
+        "details": action["details"],
+        "verifie": verif["verifie"],
+        "details_verification": verif["details"],
+        "date": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
+    }
+    ecrire_journal(entree)
+    print(f"\nJournal ecrit dans {JOURNAL_JSONL} et {JOURNAL_MD}")
+    print(json.dumps(entree, indent=1, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()

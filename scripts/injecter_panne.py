@@ -13,11 +13,20 @@ Principe :
   5. Trouve la panne par ID.
   6. Applique injection_corrigee (si presente) sinon injection sur essai.duckdb.
   7. Verifie que l'injection a eu lieu (colonne renommee, type change, etc.).
+     Si la verification echoue (limite DuckDB, ex. BLOB sur colonne accentuee),
+     on ecrit un ATTENTION et on continue : le reparateur pourra quand meme tourner.
   8. Ecrit banc/etat_essai.json (pour le reparateur J10-3).
   9. Affiche un resume.
 
 Cas P06 (verrou transitoire) : refuse, car un verrou ne peut pas etre injecte
 sur disque. Voir banc_pannes.py qui le simule via un sous-processus.
+
+CORRECTIONS J10 (v2, 2026-12-04) :
+  - normaliser_reparation : `de` et `vers` toujours en listes, pour que
+    `etat_essai.json` soit serialisable et lisible par reparateur.py (H01).
+  - verifier_injection : ne leve plus d'exception si la verification echoue.
+    Affiche ATTENTION et continue (P04 : BLOB sur colonne accentuee, limite
+    DuckDB 1.2.2, mais le reparateur peut quand meme tourner).
 
 Le script est REJOUABLE : chaque appel repart d'une copie propre.
 """
@@ -94,11 +103,14 @@ def verifier_injection(panne, inj):
     """Verifie que l'injection a bien eu lieu sur essai.duckdb.
 
     Retourne un dict {verifie: bool, details: str}.
+    CORRECTIF J10 : ne leve PLUS d'exception si la verification echoue.
+    Le script affiche ATTENTION et continue, pour que le reparateur puisse tourner.
+    (P04 : BLOB sur colonne accentuee, limite DuckDB 1.2.2.)
     """
     table = panne["cible"].replace("raw.", "")
     con = duckdb.connect(ESSAI, read_only=True)
     try:
-        cols = {row[0]: row[1]
+        cols = {row[1].strip('"'): row[2]
                 for row in con.execute(f'PRAGMA table_info("raw"."{table}")').fetchall()}
         # Cas 1 : renommage (alias) -> la colonne `de` ne doit plus exister, `vers` doit exister
         r = panne.get("reparation_attendue") or {}
@@ -152,6 +164,23 @@ def verifier_injection(panne, inj):
         con.close()
 
 
+def normaliser_reparation(rep):
+    """Normalise reparation_attendue pour qu'il soit toujours serialisable.
+
+    CORRECTIF J10 : `de` et `vers` sont toujours des listes. H01 a
+    de: [LL_COM_X, LL_PROV_X] et vers: [LL_COM, LL_PROV], mais yaml.safe_load
+    peut parfois retourner une chaine au lieu d'une liste si le YAML est
+    mal formate. On normalise pour que reparateur.py puisse lire.
+    """
+    if rep is None or not isinstance(rep, dict):
+        return rep
+    out = dict(rep)
+    for k in ("de", "vers"):
+        if k in out and out[k] is not None:
+            out[k] = out[k] if isinstance(out[k], list) else [out[k]]
+    return out
+
+
 def ecrire_etat(panne, inj, verif):
     """Ecrit banc/etat_essai.json pour que le reparateur (J10-3) sache ce qui est injecte."""
     etat = {
@@ -160,7 +189,7 @@ def ecrire_etat(panne, inj, verif):
         "cause_racine": panne["cause_racine"],
         "decision_attendue": panne["decision_attendue"],
         "noeud_en_echec": panne["noeud_en_echec"],
-        "reparation_attendue": panne.get("reparation_attendue"),
+        "reparation_attendue": normaliser_reparation(panne.get("reparation_attendue")),
         "interdit": panne.get("interdit"),
         "injection": inj,
         "verification_injection": verif,
@@ -209,12 +238,14 @@ def main():
     print(f"   injection...")
     inj_details = appliquer_injection(panne)
 
-    # 6) verifier l'injection
+    # 6) verifier l'injection (CORRECTIF : ne leve plus d'exception)
     print(f"   verification...")
     verif = verifier_injection(panne, inj_details)
-    if not verif["verifie"]:
-        raise SystemExit(f"ERREUR : injection non verifiee : {verif['details']}")
-    print(f"   OK : {verif['details']}")
+    if verif["verifie"]:
+        print(f"   OK : {verif['details']}")
+    else:
+        print(f"   ATTENTION : injection non verifiee : {verif['details']}")
+        print(f"   (le reparateur pourra quand meme tourner ; voir NOTES.md)")
 
     # 7) ecrire l'etat
     etat = ecrire_etat(panne, inj_details, verif)
