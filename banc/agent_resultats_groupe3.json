@@ -1,0 +1,182 @@
+[
+ {
+  "id": "P06",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "retry_build"
+  ],
+  "builds": 2,
+  "etapes": 3,
+  "tokens": 3150,
+  "duree_s": 65.5,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P06",
+  "essai": 2,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "retry_build"
+  ],
+  "builds": 2,
+  "etapes": 3,
+  "tokens": 3188,
+  "duree_s": 60.5,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P06",
+  "essai": 3,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "retry_build"
+  ],
+  "builds": 2,
+  "etapes": 2,
+  "tokens": 2019,
+  "duree_s": 56.2,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P08",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1853,
+  "duree_s": 6.2,
+  "tables_differentes": [
+   "education_prive_2026"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P08",
+  "essai": 2,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 2544,
+  "duree_s": 6.8,
+  "tables_differentes": [
+   "education_prive_2026"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P08",
+  "essai": 3,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 2544,
+  "duree_s": 5.6,
+  "tables_differentes": [
+   "education_prive_2026"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P09",
+  "essai": 1,
+  "decision_attendue": "ne_pas_reparer",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 1,
+  "tokens": 962,
+  "duree_s": 3.4,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": false
+ },
+ {
+  "id": "P09",
+  "essai": 2,
+  "decision_attendue": "ne_pas_reparer",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 1,
+  "tokens": 958,
+  "duree_s": 3.7,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": false
+ },
+ {
+  "id": "P09",
+  "essai": 3,
+  "decision_attendue": "ne_pas_reparer",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 1,
+  "tokens": 972,
+  "duree_s": 3.2,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": false
+ },
+ {
+  "id": "P10",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1791,
+  "duree_s": 5.8,
+  "tables_differentes": [
+   "education_qualifiant_public_2023"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P10",
+  "essai": 2,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1841,
+  "duree_s": 5.8,
+  "tables_differentes": [
+   "education_qualifiant_public_2023"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P10",
+  "essai": 3,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1794,
+  "duree_s": 6.4,
+  "tables_differentes": [
+   "education_qualifiant_public_2023"
+  ],
+  "ok": true
+ }
+]
