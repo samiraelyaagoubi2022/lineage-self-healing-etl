@@ -1,18 +1,16 @@
-| Panne | Cause | D??cision | R??gle | Appliqu??e | V??rifi??e | D??tails |
-|---|---|---|---|---|---|---|
-| P04 | type_modifie | reparer | cast | oui | oui | ALTER TABLE raw.education_college_public_2023 ALTER COLUMN COMMUNE SET DATA TYPE |
-| H01 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_prive_2026 RENAME COLUMN LL_COM_X TO LL_COM ; ALTER TA |
-| P01 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_college_public_2023 RENAME COLUMN REGIONX TO REGION |
-| P02 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_college_public_2023 RENAME COLUMN NOM_ETAB TO NOM_ETAB |
-| P03 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_college_public_2023 RENAME COLUMN COMMUNE_NOM TO COMMU |
-| P04 | type_modifie | reparer | cast | oui | oui | ALTER TABLE raw.education_college_public_2023 ALTER COLUMN COMMUNE SET DATA TYPE |
-| P05 | type_modifie | reparer | cast | oui | oui | ALTER TABLE raw.education_college_public_2023 ALTER COLUMN PROVINCE SET DATA TYP |
-| P07 | colonne_supprimee | escalader | - | non | oui | decision escalader : aucune reparation appliquee |
-| P08 | lignes_perdues | escalader | - | non | oui | decision escalader : aucune reparation appliquee |
-| P09 | empreinte_incoherente | ne_pas_reparer | - | non | oui | decision ne_pas_reparer : aucune reparation appliquee |
-| P10 | valeurs_derivees | escalader | - | non | oui | decision escalader : aucune reparation appliquee |
-| H01 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_prive_2026 RENAME COLUMN LL_COM_X TO LL_COM ; ALTER TA |
-| H02 | colonne_renommee | reparer | alias | oui | oui | ALTER TABLE raw.education_primaire_public_2026 RENAME COLUMN NOM_ETAB TO NOM_ETA |
-| H04 | type_modifie | reparer | cast | oui | oui | ALTER TABLE raw.education_prive_2023 ALTER COLUMN COMMUNE SET DATA TYPE VARCHAR |
-| H05 | colonne_supprimee | escalader | - | non | oui | decision escalader : aucune reparation appliquee |
-| H03 | valeurs_derivees | reparer | mapping_valeur | oui | oui | UPDATE raw.education_qualifiant_public_2023 SET REGION = 'Marrakech-Safi' WHERE  |
+| Panne | Cause | D??cision | Niveau | R??gle | Appliqu??e | V??rifi??e | Builds | D??tails |
+|---|---|---|---|---|---|---|---|---|
+| P01 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | REGIONX -> REGION | identique a la base saine |
+| P02 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | NOM_ETAB -> NOM_ETABL | identique a la base saine |
+| P03 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | COMMUNE_NOM -> COMMUNE | identique a la base saine |
+| P04 | type_modifie | reparer | 1 | cast | oui | oui | 1 | COMMUNE BLOB -> VARCHAR | identique a la base saine |
+| P05 | type_modifie | reparer | 1 | cast | oui | oui | 1 | PROVINCE BLOB -> VARCHAR | identique a la base saine |
+| P07 | colonne_supprimee | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : colonnes manquantes ['REGION'], aucune candidate |
+| P08 | lignes_perdues | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : 6287 lignes, provenance 6387 |
+| P09 | empreinte_incoherente | ne_pas_reparer | 3 | - | non | n/a | 0 | aucune reparation appliquee : _sha256 different de raw._provenance : alteration de la sour |
+| H01 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | LL_COM_X -> LL_COM ; LL_PROV_X -> LL_PROV | identique a la base saine |
+| H02 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | NOM_ETAB -> NOM_ETABL | identique a la base saine |
+| H04 | type_modifie | reparer | 1 | cast | oui | oui | 1 | COMMUNE BLOB -> VARCHAR | identique a la base saine |
+| H05 | colonne_supprimee | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : colonnes manquantes ['LL_REG'], aucune candidate |
+| H03 | valeurs_derivees | reparer | 2 | mapping_valeur | oui | oui | 1 | REGION : 1 valeur(s) hors base saine, 144 ligne(s) | identique a la base saine |
+| P10 | valeurs_derivees | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : REGION : 12 valeur(s) nouvelle(s), 1414 ligne(s) (appariemen |
