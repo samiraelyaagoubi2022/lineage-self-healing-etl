@@ -601,3 +601,9 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
   remplacent `dbt/target/run_results.json` : lancer un `dbt_build` normal avant `resume_tests_dbt.py`.
 
 - **Vérification par B** : à faire (analyse d'impact et rapport sur 3 changements simulés).
+## Agent LLM : P11 et P12 (J11, B)
+- P11 et P12 commitées en f0f3eb5 avant exécution. Résultats : bbce5ea.
+- P11 (deux colonnes renommées) : agent 2 réparations correctes sur 3, 1 escalade sans action ; reparateur.py à règles escalade (une seule colonne manquante gérée).
+- P12 (donnée perdue) : escalade correcte 3 sur 3 pour l'agent, escalade aussi pour reparateur.py (cause nommée ecart_inconnu au lieu de donnee_perdue).
+- Aucune fausse réparation observée sur 12 pannes.
+- Limites : 3 essais par panne, un seul modèle (gpt-oss-120b), validateur limité aux renommages vers le schéma sain, pannes conçues par nous. P11 n'a pas été testée sur d'autres colonnes ni d'autres tables.
