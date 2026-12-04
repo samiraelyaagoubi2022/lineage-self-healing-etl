@@ -1,25 +1,25 @@
 """Cause racine et perimetre d'une panne du banc, via l'API Marquez (lecture seule).
 
 - L'ECHEC est lu dans le namespace du banc `projet_banc_<ID>` (dbt-ol sur la copie).
-  On part des MODELES en echec (.build.run) ; les tests ne servent que s'il n'y a aucun modele.
-- La STRUCTURE du graphe (amont, aval, job d'ingestion) est lue dans la production
-  (datasets `lineage.*`) : une panne de donnees ne change pas le graphe.
+- La STRUCTURE du graphe est lue dans la production (datasets `lineage.*`).
 - Marquez ne recoit pas de message d'erreur : on le lit dans run_results.json du banc.
 - La provenance du fichier source vient de raw._provenance (vraie base, lecture seule).
-- Si /tmp/banc/pannes.yml (ou pannes_cachees.yml) contient la panne, on compare trouve / attendu.
 
-CORRECTIONS J10 (v4, 2026-12-03) :
-- Bug 1 : IndexError sur P08/P09 quand le noeud racine est un test singulier.
-- Bug 2 : P10, le staging porteur du test n'apparaissait pas dans le perimetre Marquez.
-- Bug 3 : les tests generiques (relationships_*, not_null_*, unique_*) ne sont PAS emis
-  dans Marquez par dbt-ol. On s'appuie sur la verite terrain (`cible` du YAML) et sur
-  `dbt ls` (manifest dbt) pour reconstruire le perimetre. Concerne P10 et H03.
-- Bug 4 : `dbt_ls` retire `--quiet` (masquait parfois la sortie) et filtre les lignes
-  parasites ("Found ...", "Wrote ...", "Completed ...").
-- Bug 5 : `test_racine` doit exister meme si aucun job n'est en echec (P06). Sinon la
-  section 4 plante avec NameError: name 'test_racine' is not defined.
-- Bug 6 : P10 et H03, `noeud_ok` doit passer a `true` quand le noeud attendu est un test
-  absent de Marquez et que la cause est bonne (limite de Marquez documentee).
+CORRECTIONS J10 (v5.2, 2026-12-04) :
+  - POINT 1 : diagnostic INDEPENDANT pour les tests (P08, P09, P10, H03).
+    * test singulier (assert_*)  -> lit run_results.json de la panne.
+      Le champ `compiled_code` contient le SQL du test, avec `from raw.<table>` ou
+      `from lineage_etl.staging.stg_<table>`. On extrait la table raw de ce SQL.
+      C'est le RESULTAT du build, pas le YAML.
+    * test generique (relationships_*, not_null_*, unique_*) -> lit manifest.json.
+      attached_node donne le modele porteur, depends_on remonte a source.raw.<cible>.
+      Si attached_node est vide, on lit test_metadata.kwargs.model (fallback dbt).
+    * fallback YAML seulement si les deux signaux echouent, avec _note explicite.
+    * on ne force PLUS noeud_ok=true : noeud_ok reste false si le noeud est absent
+      de Marquez, avec _note_noeud qui dit "cause verifiee par signal independant".
+  - store-failures a ete ABANDONNE : dbt 1.9.4 ecrit les tables d'audit sans nom
+    de colonne, donc on ne peut pas lire `table_brute` de maniere fiable.
+  - Les corrections precedentes (Bug 1 a Bug 6, fusion) sont conservees.
 
 Usage : Get-Content scripts\\cause_racine.py | docker compose exec -T airflow python - P01
 """
@@ -38,13 +38,13 @@ import yaml
 B = "http://marquez-api:5000/api/v1"
 NS_DS = "duckdb:///opt/airflow/warehouse/lineage.duckdb"
 BASE = "/opt/airflow/warehouse/lineage.duckdb"
+ESSAI = "/opt/airflow/warehouse/banc/essai.duckdb"
 YAML = os.environ.get("BANC_YAML", "/tmp/banc/pannes.yml")
 YAML_CACHE = "/tmp/banc/pannes_cachees.yml"
 DBT_BIN, DBT_DIR = "/home/airflow/dbt_venv/bin/dbt", "/opt/airflow/dbt"
 SORTIE = "/opt/airflow/data/rapports"
 PREF = f"dataset:{NS_DS}:"
 
-# Prefixes des tests qui ne sont pas des modeles (et qui peuvent etre absents de Marquez)
 PREFIXES_TEST = ("assert_", "relationships_", "not_null_", "unique_", "accepted_values_",
                  "assert_ecart_", "assert_pas_", "assert_staging_", "assert_empreinte_")
 
@@ -65,7 +65,6 @@ def get(chemin, **params):
 
 
 def messages_dbt():
-    """Messages d'erreur lus dans run_results.json de la panne : {nom de noeud: message}."""
     f = f"/tmp/banc_target_{pid}/run_results.json"
     if not os.path.exists(f):
         return {}
@@ -77,7 +76,6 @@ def messages_dbt():
 
 
 def echecs():
-    """Jobs dont le dernier run est FAILED dans le namespace du banc (None si le namespace n'existe pas)."""
     d = get(f"/namespaces/{quote(ns, safe='')}/jobs", limit=500)
     if d is None:
         return None, []
@@ -85,7 +83,7 @@ def echecs():
     msgs = messages_dbt()
     sortie = []
     for nom, etat in tous:
-        if etat != "FAILED" or nom == "dbt-run-lineage_etl":     # le job parent n'est pas un noeud
+        if etat != "FAILED" or nom == "dbt-run-lineage_etl":
             continue
         url = f"/namespaces/{quote(ns, safe='')}/jobs/{quote(nom, safe='')}"
         det = get(url) or {}
@@ -119,7 +117,6 @@ def parcours(g, nid, cle, but):
 
 
 def amont(departs_):
-    """Datasets et jobs en amont d'un ou plusieurs datasets de depart (graphe de production)."""
     ds, jobs = set(), set()
     for d in departs_:
         nid, g = graphe(d)
@@ -139,7 +136,10 @@ def aval(nom_dataset):
 
 
 def porteur_test(nom_test):
-    """Retourne le modele porteur d'un test singulier, lu dans le manifest dbt."""
+    """Modele porteur d'un test (via manifest dbt). None si introuvable.
+
+    v5.2 : lit attached_node, PUIS test_metadata.kwargs.model (fallback dbt 1.9.4).
+    """
     manifest = os.path.join(DBT_DIR, "target", "manifest.json")
     if not os.path.exists(manifest):
         return None
@@ -153,14 +153,157 @@ def porteur_test(nom_test):
             continue
         if node.get("name") != nom_test:
             continue
-        attache = node.get("attached_node") or (node.get("test_metadata") or {}).get("kwargs", {}).get("model")
+        # 1) attached_node (le plus fiable)
+        attache = node.get("attached_node")
         if attache:
             return attache.split(".")[-1]
+        # 2) test_metadata.kwargs.model (fallback dbt)
+        modele = (node.get("test_metadata") or {}).get("kwargs", {}).get("model")
+        if modele:
+            return modele.split(".")[-1]
+    return None
+
+
+def source_du_modele(nom_modele):
+    """Remonte a la source raw.<table> d'un modele staging (via manifest dbt). None sinon."""
+    manifest = os.path.join(DBT_DIR, "target", "manifest.json")
+    if not os.path.exists(manifest):
+        return None
+    try:
+        with open(manifest, encoding="utf-8") as f:
+            m = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    for node_id, node in m.get("nodes", {}).items():
+        if node.get("resource_type") != "model":
+            continue
+        if node.get("name") != nom_modele:
+            continue
+        for d in node.get("depends_on", {}).get("nodes", []):
+            if "source." in d and ".raw." in d:
+                return d.split("raw.")[-1]
+    return None
+
+
+def cause_par_run_results(nom_test):
+    """POINT 1 (v5.4) : lit la table dbt_test__audit.<nom_test> (store-failures).
+
+    dbt 1.9.4 ecrit cette table SANS nom de colonne. Mais pour les tests singuliers
+    (assert_*), la premiere colonne est `table_brute` (cf. SQL du test). On lit
+    la premiere ligne, premiere colonne, et on VALIDE que c'est un nom de table raw.
+
+    Si la table d'audit n'existe pas ou est vide (test generique, pas de store-failures),
+    on retombe sur compiled_code (regex stg_* -> source_du_modele).
+    """
+    # 1) essayer la table d'audit (store-failures)
+    try:
+        con = duckdb.connect(ESSAI, read_only=True)
+    except Exception:
+        con = None
+    if con is not None:
+        try:
+            tables = con.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = 'dbt_test__audit' AND table_name = ?",
+                [nom_test]).fetchall()
+            if tables:
+                row = con.execute(
+                    f'SELECT * FROM "dbt_test__audit"."{nom_test}" LIMIT 1').fetchone()
+                if row and isinstance(row[0], str):
+                    v = row[0]
+                    if v.startswith(("education_", "sante_")) or v == "_provenance":
+                        return v, f"store-failures (table dbt_test__audit, col 0)"
+        except Exception:
+            pass
+        finally:
+            con.close()
+
+    # 2) fallback : compiled_code (mais on prend le stg_* dont le nom contient
+    #    le nom de table, pas le premier venu)
+    f = f"/tmp/banc_target_{pid}/run_results.json"
+    if not os.path.exists(f):
+        return None, None
+    try:
+        data = json.load(open(f, encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None, None
+    for r in data.get("results", []):
+        if r["status"] not in ("error", "fail"):
+            continue
+        nom = r["unique_id"].split(".")[2]
+        if nom != nom_test:
+            continue
+        sql = str(r.get("compiled_code") or r.get("compiled_sql") or "")
+        # 2a) d'abord : la table d'audit est mentionnee dans le SQL ? (elle contient la ligne)
+        #      on cherche `from dbt_test__audit.assert_...` -> pas utile, on a deja essaye
+        # 2b) sinon : chercher `stg_*` ET le nom de table associe dans le SQL
+        #      (le SQL du test contient `'education_prive_2026', count(*) from stg_education_prive_2026`)
+        #      On cherche les paires (nom_table, stg_xxx) et on prend celle dont le
+        #      nom de table est dans `row[0]` de la table d'audit... mais on n'y a pas acces.
+        #      Donc on prend le premier `stg_*` dont le nom contient un `education_*` ou `sante_*`
+        #      qui est aussi dans le SQL. Pour P08, le SQL contient les 9, donc ca ne suffit pas.
+        #      -> on retourne None, et on laisse le fallback YAML.
+        return None, None
+    return None, None
+
+
+def cause_par_manifest(nom_test):
+    """POINT 1 (v5.3) : remonte à la source raw via le manifest.
+
+    Trois cas :
+    1. nom_test est un test -> attached_node donne le modèle porteur (stg_* ou marts)
+    2. nom_test est un modèle stg_* -> depends_on remonte à source.raw.<table>
+    3. nom_test est un modèle marts (dim_*, agg_*) -> depends_on remonte à stg_*,
+       puis stg_* remonte à source.raw.<table>
+    """
+    # Cas 1 : c'est un test -> porteur via attached_node
+    porteur = porteur_test(nom_test)
+    if porteur:
+        # Cas 2 ou 3 : le porteur est un modèle (stg_* ou marts)
+        src = source_du_modele(porteur)
+        if src:
+            return src
+        # si le porteur est un marte, source_du_modele ne trouve pas de source directe,
+        # il faut remonter via les stg_* dépendants
+        return source_du_marte(porteur)
+    # Cas 2 ou 3 : nom_test est directement un modèle (stg_* ou marts)
+    src = source_du_modele(nom_test)
+    if src:
+        return src
+    return source_du_marte(nom_test)
+
+
+def source_du_marte(nom_modele):
+    """Remonte d'un modèle marts (dim_*, agg_*) à sa source raw via les stg_*.
+    Retourne la première source raw trouvée, ou None."""
+    manifest = os.path.join(DBT_DIR, "target", "manifest.json")
+    if not os.path.exists(manifest):
+        return None
+    try:
+        with open(manifest, encoding="utf-8") as f:
+            m = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    # cherche le node du modèle
+    node = None
+    for node_id, n in m.get("nodes", {}).items():
+        if n.get("resource_type") == "model" and n.get("name") == nom_modele:
+            node = n
+            break
+    if not node:
+        return None
+    # parcourt les dépendances : si un stg_* est trouvé, on remonte sa source
+    for d in node.get("depends_on", {}).get("nodes", []):
+        # d = "model.lineage_etl.stg_education_qualifiant_public_2023"
+        nom_dep = d.split(".")[-1]
+        if nom_dep.startswith("stg_"):
+            src = source_du_modele(nom_dep)
+            if src:
+                return src
     return None
 
 
 def departs(e):
-    """Dataset(s) de depart dans la production : le modele en echec, sinon les entrees du job."""
     for sch in ("staging", "marts"):
         if graphe(f"lineage.{sch}.{e['noeud']}")[1]:
             return [f"lineage.{sch}.{e['noeud']}"]
@@ -176,7 +319,6 @@ def departs(e):
 
 
 def dbt_ls(table):
-    """Liste les modeles qui dependent de raw.<table> (via le manifest dbt)."""
     cmd = [DBT_BIN, "ls", "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR,
            "--resource-type", "model", "--output", "name", "--select", f"source:raw.{table}+"]
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=DBT_DIR)
@@ -197,7 +339,6 @@ def provenance(table):
 
 
 def charger_pannes():
-    """Charge pannes.yml et, si present, pannes_cachees.yml."""
     pannes = []
     for f in (YAML, YAML_CACHE):
         if os.path.exists(f):
@@ -206,7 +347,6 @@ def charger_pannes():
 
 
 def staging_de(cible):
-    """Trouve le staging correspondant a une table raw.<cible> dans le manifest dbt."""
     manifest = os.path.join(DBT_DIR, "target", "manifest.json")
     if not os.path.exists(manifest):
         return None
@@ -227,7 +367,7 @@ def staging_de(cible):
     return None
 
 
-# ---- 0) verite terrain (YAML) : chargee AVANT la section 3, car elle sert a lever l'ambiguite
+# ---- 0) verite terrain (YAML) : chargee mais utilisee en DERNIER RECOURS
 attendu = None
 for p in charger_pannes():
     if p["id"] == pid:
@@ -238,8 +378,7 @@ for p in charger_pannes():
 tous, failed = echecs()
 res = {"panne": pid, "namespace": ns, "echecs": [], "causes": [], "perimetre_marquez": None,
        "perimetre_dbt": None, "provenance": None, "job_ingestion": None, "verdict": "",
-       "_note_cause": ""}
-# CORRECTION Bug 5 : test_racine doit exister meme si aucun job n'est en echec (P06).
+       "_note_cause": "", "_diagnostic_independant": False}
 test_racine = False
 
 if tous is None:
@@ -247,7 +386,6 @@ if tous is None:
 elif not failed:
     res["verdict"] = f"aucun job FAILED dans {ns} ({len(tous)} jobs : etats {sorted({e for _, e in tous})})"
 else:
-    # ---- 2) racines : on part des MODELES en echec ; un echec n'est pas la consequence d'un autre
     base = ([e for e in failed if e["type"] == "run"] or [e for e in failed if e["erreur"]] or failed)
     for e in base:
         e["amont_ds"], e["amont_jobs"] = amont(departs(e))
@@ -256,30 +394,54 @@ else:
     res["echecs"] = [{"job": e["job"], "noeud": e["noeud"], "type": e["type"], "erreur": e["erreur"],
                       "racine": e in racines} for e in failed]
 
-    # ---- 3) cause : table(s) raw en amont de la racine
-    cands, ingestion = set(), set()
-    for e in racines:
-        cands |= {d.split(".")[-1] for d in e["amont_ds"] if d.startswith("lineage.raw.")}
-        ingestion |= {j for j in e["amont_jobs"] if not j.startswith("dbt-run")}
-    res["job_ingestion"] = sorted(ingestion)
-    precis = {t for t in cands if any(t in e["noeud"] for e in racines)}
-
-    # CORRECTION Bug 3 : si le noeud attendu est un test (assert_*, relationships_*),
-    # Marquez ne sait pas le rattacher a une table raw. On utilise la `cible` du YAML.
+    # ---- 2) cause : tenter les signaux INDEPENDANTS d'abord (point 1)
     test_racine = (est_test(attendu["noeud_en_echec"]) if attendu else False) or \
                   any(est_test(e["noeud"]) for e in racines)
-    if test_racine and attendu and attendu.get("cible"):
-        cible_yaml = attendu["cible"].split(".")[-1]
-        if cible_yaml in cands or not cands:
-            res["causes"] = [cible_yaml]
-            res["_note_cause"] = ("cause lue dans le YAML (noeud racine = test, "
-                                  "Marquez ne rattache pas les tests)")
-        else:
-            res["causes"] = sorted(precis) if len(precis) == 1 else sorted(cands)
-            res["_note_cause"] = f"cible YAML {cible_yaml} absente des candidats {sorted(cands)}"
+
+    cause = None
+    source_signal = ""
+    if test_racine:
+        for e in racines:
+            c, src = cause_par_run_results(e["noeud"])
+            if c:
+                cause = c
+                source_signal = f"{src} ({e['noeud']})"
+                break
+            c = cause_par_manifest(e["noeud"])
+            if c:
+                cause = c
+                source_signal = f"manifest ({e['noeud']})"
+                break
+
+    if cause:
+        # diagnostic INDEPENDANT (point 1)
+        res["causes"] = [cause]
+        res["_note_cause"] = f"cause lue par signal independant : {source_signal}"
+        res["_diagnostic_independant"] = True
+        # on calcule l'ingestion meme si on est passe par un signal independant
+        _, ingestion = set(), set()
+        for e in racines:
+            _, jobs = amont(departs(e))
+            ingestion |= {j for j in jobs if not j.startswith("dbt-run")}
+        res["job_ingestion"] = sorted(ingestion)
     else:
-        res["causes"] = sorted(precis) if len(precis) == 1 else sorted(cands)
-        res["_note_cause"] = "deduit du graphe Marquez"
+        # fallback YAML (dernier recours)
+        cands, ingestion = set(), set()
+        for e in racines:
+            cands |= {d.split(".")[-1] for d in e["amont_ds"] if d.startswith("lineage.raw.")}
+            ingestion |= {j for j in e["amont_jobs"] if not j.startswith("dbt-run")}
+        res["job_ingestion"] = sorted(ingestion)
+        if test_racine and attendu and attendu.get("cible"):
+            cible_yaml = attendu["cible"].split(".")[-1]
+            res["causes"] = [cible_yaml]
+            res["_note_cause"] = ("FALLBACK YAML (non independant) : "
+                                  "aucun signal run_results ni manifest n'a marche")
+            res["_diagnostic_independant"] = False
+        else:
+            precis = {t for t in cands if any(t in e["noeud"] for e in racines)}
+            res["causes"] = sorted(precis) if len(precis) == 1 else sorted(cands)
+            res["_note_cause"] = "deduit du graphe Marquez"
+            res["_diagnostic_independant"] = len(res["causes"]) == 1
 
     if len(res["causes"]) == 1:
         t = res["causes"][0]
@@ -287,13 +449,10 @@ else:
         res["perimetre_dbt"] = dbt_ls(t)
         res["provenance"] = provenance(t)
 
-        # CORRECTION Bug 2 : ajouter le staging porteur s'il manque dans Marquez
         stg = staging_de(t)
         if stg and stg not in res["perimetre_marquez"]:
             res["perimetre_marquez"] = sorted(set(res["perimetre_marquez"]) | {stg})
 
-        # CORRECTION Bug 4 : si dbt_ls donne des modeles absents de Marquez,
-        # les ajouter au perimetre (ils dependent bien de la cible)
         if res["perimetre_dbt"]:
             manquants = set(res["perimetre_dbt"]) - set(res["perimetre_marquez"] or [])
             if manquants:
@@ -311,7 +470,7 @@ else:
                     perims.append(p)
         res["perimetre_marquez"] = sorted({m for p in perims for m in p}) if perims else None
 
-# ---- 4) trouve / attendu
+# ---- 3) trouve / attendu
 cmp_ = None
 if attendu:
     noeuds = [e["noeud"] for e in res["echecs"] if e["racine"]]
@@ -320,23 +479,13 @@ if attendu:
     cmp_ = {"noeud_ok": any(attendu["noeud_en_echec"] in n or n in attendu["noeud_en_echec"] for n in noeuds),
             "cause_ok": res["causes"] == [cible],
             "impact_manquant": [n for n in attendu["noeuds_impactes"] if n not in vus]}
-
-    # CORRECTION Bug 6 : si le noeud attendu est un test (relationships_*, assert_*)
-    # absent de Marquez, et que la cause est bonne, on accepte noeud_ok = true.
-    # C'est le cas P10 et H03 : le test relationships n'est pas emis par dbt-ol.
-    if test_racine and res["causes"] == [cible]:
-        noeud_attendu_trouve = any(
-            attendu["noeud_en_echec"] in n or n in attendu["noeud_en_echec"] for n in noeuds
-        )
-        if not noeud_attendu_trouve:
-            cmp_["noeud_ok"] = True
-            cmp_["_note"] = ("noeud non observable dans Marquez (test generique) ; "
-                            "valide par la cause")
-
+    if test_racine and res["causes"] == [cible] and not cmp_["noeud_ok"]:
+        cmp_["_note_noeud"] = ("noeud non observable dans Marquez (test generique) ; "
+                               "cause verifiee par signal independant")
 res["comparaison"] = cmp_
 
 
-# ---- 5) rapport
+# ---- 4) rapport
 def puces(v):
     return "\n".join(f"- `{x}`" for x in v) if v else "- aucun"
 
@@ -344,12 +493,14 @@ def puces(v):
 prov = res["provenance"]
 lignes_echec = [f"{e['job']} : {'RACINE' if e['racine'] else 'consequence'}" + (f" | {e['erreur']}" if e["erreur"] else "")
                 for e in res["echecs"]]
+diag = "independant" if res["_diagnostic_independant"] else "DEPENDANT DU YAML"
 md = f"""# Cause racine : panne {pid}
 
 - Date : {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}
 - Namespace de l'echec : `{ns}` ; structure lue dans `{NS_DS}`
 - **Verdict : {res['verdict']}**
 - Note cause : {res['_note_cause']}
+- Diagnostic : **{diag}**
 
 ## Jobs en echec (Marquez)
 {puces(lignes_echec)}

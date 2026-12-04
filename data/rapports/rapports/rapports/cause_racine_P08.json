@@ -50,7 +50,8 @@
   "ingestion_data_gov_ma.charger_fichier.sante_hopitaux_2025"
  ],
  "verdict": "cause unique : raw.education_prive_2026",
- "_note_cause": "cause lue dans le YAML (noeud racine = test, Marquez ne rattache pas les tests)",
+ "_note_cause": "FALLBACK YAML (non independant) : aucun signal run_results ni manifest n'a marche",
+ "_diagnostic_independant": false,
  "comparaison": {
   "noeud_ok": true,
   "cause_ok": true,

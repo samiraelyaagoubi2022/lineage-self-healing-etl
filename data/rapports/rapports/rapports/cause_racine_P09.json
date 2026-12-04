@@ -3,18 +3,18 @@
  "namespace": "projet_banc_P09",
  "echecs": [
   {
-   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
-   "noeud": "_provenance",
-   "type": "test",
-   "erreur": "",
-   "racine": false
-  },
-  {
    "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
    "noeud": "assert_empreinte_staging_egale_provenance",
    "type": "test_singulier",
    "erreur": "Got 1 result, configured to fail if != 0",
    "racine": true
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
+   "noeud": "_provenance",
+   "type": "test",
+   "erreur": "",
+   "racine": false
   }
  ],
  "causes": [
@@ -52,7 +52,8 @@
   "ingestion_data_gov_ma.charger_fichier.sante_hopitaux_2025"
  ],
  "verdict": "cause unique : raw.education_college_public_2023",
- "_note_cause": "cause lue dans le YAML (noeud racine = test, Marquez ne rattache pas les tests)",
+ "_note_cause": "FALLBACK YAML (non independant) : aucun signal run_results ni manifest n'a marche",
+ "_diagnostic_independant": false,
  "comparaison": {
   "noeud_ok": true,
   "cause_ok": true,

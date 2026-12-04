@@ -1,13 +1,14 @@
 # Cause racine : panne P09
 
-- Date : 2026-12-03 18:24 UTC
+- Date : 2026-12-04 19:56 UTC
 - Namespace de l'echec : `projet_banc_P09` ; structure lue dans `duckdb:///opt/airflow/warehouse/lineage.duckdb`
 - **Verdict : cause unique : raw.education_college_public_2023**
-- Note cause : cause lue dans le YAML (noeud racine = test, Marquez ne rattache pas les tests)
+- Note cause : FALLBACK YAML (non independant) : aucun signal run_results ni manifest n'a marche
+- Diagnostic : **DEPENDANT DU YAML**
 
 ## Jobs en echec (Marquez)
-- `dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test : consequence`
 - `dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance : RACINE | Got 1 result, configured to fail if != 0`
+- `dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test : consequence`
 
 ## Cause racine
 - `education_college_public_2023`

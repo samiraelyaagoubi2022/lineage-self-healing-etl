@@ -1,4 +1,4 @@
-"""Banc de pannes J9 : injecte chaque panne de banc/pannes.yml et banc/pannes_cachees.yml
+"""Banc de pannes J9/J10 : injecte chaque panne de banc/pannes.yml et banc/pannes_cachees.yml
 sur une COPIE de la base, lance dbt build, compare avec la verite terrain.
 
 Usage :
@@ -9,11 +9,19 @@ Usage :
 Ameliorations J10 :
   - erreur_ok accepte plusieurs messages (P01, P03, P07 : alias du staging).
   - verification de la reparation_attendue (alias, cast, mapping_valeur, retry, interdit).
-  - detection de la propagation silencieuse (P08, P09 : test en echec mais aval reconstruit).
+  - detection de la propagation silencieuse (P08, P09).
   - chargement des pannes cachees H01-H05 depuis /tmp/banc/pannes_cachees.yml.
   - colonne "Reparation" dans le tableau Markdown.
   - locker.kill() si terminate ne suffit pas (P06).
-  - etat_rep() : distingue "a reparer" (verifie=False mais pas INTERDIT) de "NON" (vraie erreur).
+
+CORRECTION J10 (point 3, 2026-12-04) :
+  - FUSION au lieu de REECRITURE. Le script lit resultats.json existant, remplace
+    les entrees des pannes rejouees, garde les autres. resultats.md contient donc
+    TOUTES les pannes deja jouees, jamais moins. Permet de lancer P01-P10, puis
+    P06, puis H01-H05 sans perdre les resultats precedents.
+  - Option --reset pour repartir de zero (efface resultats.md et resultats.json).
+  - resultats.json est trie par ID (P01..P10, puis H01..H05) pour un ordre stable.
+  - Le tableau Markdown affiche un avertissement si P06 est absente (ligne speciale).
 """
 import json
 import os
@@ -33,6 +41,11 @@ YAML_CACHE = "/tmp/banc/pannes_cachees.yml"
 DBT = "/home/airflow/dbt_venv/bin/dbt"
 PY = "/home/airflow/dbt_venv/bin/python"
 PROJET = "/opt/airflow/dbt"
+RESULTATS_MD = f"{DIR}/resultats.md"
+RESULTATS_JSON = f"{DIR}/resultats.json"
+
+# Ordre stable des pannes dans le tableau : P01..P10 puis H01..H05
+ORDRE = [f"P{i:02d}" for i in range(1, 11)] + [f"H{i:02d}" for i in range(1, 6)]
 
 
 def nom(uid):
@@ -52,7 +65,8 @@ def lancer_dbt(pid):
     shutil.rmtree(tp, ignore_errors=True)
     env = dict(os.environ, DUCKDB_PATH=ESSAI)
     cmd = [DBT, "build", "--project-dir", PROJET, "--profiles-dir", PROJET,
-           "--target-path", tp, "--log-path", tp]
+           "--target-path", tp, "--log-path", tp,
+           "--store-failures"]   # J10 point 1 : ecrit les lignes en defaut
     if os.environ.get("BANC_OL"):
         env["OPENLINEAGE_NAMESPACE"] = f"projet_banc_{pid}"
         env["PATH"] = "/home/airflow/dbt_venv/bin:" + env.get("PATH", "")
@@ -69,7 +83,13 @@ def lire_resultats(tp):
 
 
 def verifier_reparation(panne, inj):
-    """Compare la reparation_attendue (YAML) a la base injectee (ESSAI)."""
+    """Compare la reparation_attendue (YAML) a la base injectee (ESSAI).
+
+    ATTENTION (J10 point 3) : ceci verifie l'INJECTION, pas la REPARATION.
+    La colonne "Reparation" du tableau signifie "injection verifiee, reparation
+    pas encore faite". La vraie reparation est faite par scripts/reparateur.py
+    (J10-3) qui ecrit son propre journal.
+    """
     interdit = panne.get("interdit")
     if interdit:
         table = panne["cible"].replace("raw.", "")
@@ -219,8 +239,68 @@ def charger_pannes():
     return pannes
 
 
+def charger_resultats_existants():
+    """Charge resultats.json existant (dict indexe par id), pour FUSION."""
+    if not os.path.exists(RESULTATS_JSON):
+        return {}
+    try:
+        with open(RESULTATS_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+        return {s["id"]: s for s in data}
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return {}
+
+
+def ecrire_resultats_fusionnes(nouveaux):
+    """Fusionne nouveaux + existants, trie par ORDRE, ecrit resultats.md et .json.
+
+    CORRECTION J10 point 3 : on ne perd plus les pannes deja jouees.
+    """
+    existants = charger_resultats_existants()
+    for s in nouveaux:
+        existants[s["id"]] = s
+    # tri stable par ORDRE (P01..P10, H01..H05), puis par id pour les inconnus
+    def cle_tri(sid):
+        if sid in ORDRE:
+            return (0, ORDRE.index(sid))
+        return (1, sid)
+    tries = sorted(existants.values(), key=lambda s: cle_tri(s["id"]))
+
+    lignes = ["| Id | Cause | Nœud attendu | Nœuds en échec observés | Nœud ok | Erreur ok | Impact manquant | Propagation silencieuse | Réparation | Décision attendue |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    ids_presents = {s["id"] for s in tries}
+    for s in tries:
+        rep = s.get("reparation") or {}
+        lignes.append("| {id} | {cause} | {noeud_attendu} | {obs} | {n} | {e} | {m} | {ps} | {r} | {d} |".format(
+            id=s["id"], cause=s["cause"], noeud_attendu=s["noeud_attendu"],
+            obs=", ".join(s["noeuds_en_echec_observes"]) or "aucun",
+            n=ok(s["noeud_ok"]), e=ok(s["erreur_ok"]),
+            m=", ".join(s["impactes_manquants"]) or "-",
+            ps=", ".join(s.get("propagation_silencieuse") or []) or "-",
+            r=etat_rep(rep),
+            d=s["decision_attendue"]))
+    # lignes manquantes (pannes pas encore jouees)
+    for sid in ORDRE:
+        if sid not in ids_presents:
+            lignes.append(f"| {sid} | (pas encore jouee) | - | - | - | - | - | - | - | - |")
+    os.makedirs(DIR, exist_ok=True)
+    with open(RESULTATS_MD, "w", encoding="utf-8") as f:
+        f.write("\n".join(lignes) + "\n")
+    with open(RESULTATS_JSON, "w", encoding="utf-8") as f:
+        json.dump(tries, f, indent=1, ensure_ascii=False)
+    return lignes, tries
+
+
 def main():
-    ids = sys.argv[1:]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    reset = "--reset" in sys.argv
+    if reset:
+        for f in (RESULTATS_MD, RESULTATS_JSON):
+            if os.path.exists(f):
+                os.remove(f)
+        print("--reset : resultats.md et resultats.json effaces")
+
+    ids = args
     pannes = [p for p in charger_pannes() if not ids or p["id"] in ids]
     sorties = []
     for p in pannes:
@@ -239,25 +319,12 @@ def main():
                             "reparation": {"verifie": False, "details": f"script : {e}"},
                             "returncode": -1, "duree_s": 0,
                             "messages": [f"script : {e}"]})
-    lignes = ["| Id | Cause | Nœud attendu | Nœuds en échec observés | Nœud ok | Erreur ok | Impact manquant | Propagation silencieuse | Réparation | Décision attendue |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
-    for s in sorties:
-        rep = s.get("reparation") or {}
-        lignes.append("| {id} | {cause} | {noeud_attendu} | {obs} | {n} | {e} | {m} | {ps} | {r} | {d} |".format(
-            id=s["id"], cause=s["cause"], noeud_attendu=s["noeud_attendu"],
-            obs=", ".join(s["noeuds_en_echec_observes"]) or "aucun",
-            n=ok(s["noeud_ok"]), e=ok(s["erreur_ok"]),
-            m=", ".join(s["impactes_manquants"]) or "-",
-            ps=", ".join(s.get("propagation_silencieuse") or []) or "-",
-            r=etat_rep(rep),
-            d=s["decision_attendue"]))
-    os.makedirs(DIR, exist_ok=True)
-    with open(f"{DIR}/resultats.md", "w", encoding="utf-8") as f:
-        f.write("\n".join(lignes) + "\n")
-    with open(f"{DIR}/resultats.json", "w", encoding="utf-8") as f:
-        json.dump(sorties, f, indent=1, ensure_ascii=False)
+    lignes, tries = ecrire_resultats_fusionnes(sorties)
     print("\n".join(lignes))
-    print(f"\nÉcrit dans {DIR}/resultats.md et resultats.json")
+    print(f"\n{len(tries)} pannes dans {RESULTATS_MD} et {RESULTATS_JSON}")
+    manquantes = [sid for sid in ORDRE if sid not in {s['id'] for s in tries}]
+    if manquantes:
+        print(f"Pannes pas encore jouees : {', '.join(manquantes)}")
 
 
 if __name__ == "__main__":
