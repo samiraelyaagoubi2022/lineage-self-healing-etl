@@ -154,3 +154,28 @@ pannes:
     decision_attendue: escalader
     reparation_attendue: null
     correction_apres_run: 'Noeud conforme (relationships ... region ref_dim_region) et aval saute, mais 1414 lignes en echec au lieu des environ 10 predites : linjection met toute la colonne en majuscules (a confirmer par un count).'
+  - id: P11
+    description: Deux colonnes renommees en meme temps dans le brut (REGION en REGIONX, COMMUNE en COMMUNE_NOM)
+    cible: raw.education_college_public_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "REGION" TO "REGIONX"; ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "COMMUNE" TO "COMMUNE_NOM"'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_college_public_2023
+    erreur_attendue: 'Binder Error: Column referenced that exists in the SELECT clause'
+    noeuds_impactes: *aval_2023
+    decision_attendue: reparer
+    reparation_attendue: {regle: alias, de: 'REGIONX et COMMUNE_NOM', vers: 'REGION et COMMUNE'}
+
+  - id: P12
+    description: Colonne COMMUNE convertie en INTEGER avec TRY_CAST, valeurs perdues (NULL)
+    cible: raw.education_college_public_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_college_public_2023 ALTER COLUMN "COMMUNE" SET DATA TYPE INTEGER USING TRY_CAST("COMMUNE" AS INTEGER)'
+    cause_racine: donnee_perdue
+    noeud_en_echec: aucun
+    erreur_attendue: 'aucune erreur dbt attendue : le build peut rester vert'
+    noeuds_impactes: *aval_2023
+    decision_attendue: escalader
+    reparation_attendue: null
