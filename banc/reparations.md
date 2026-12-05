@@ -14,3 +14,8 @@
 | H05 | colonne_supprimee | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : colonnes manquantes ['LL_REG'], aucune candidate |
 | H03 | valeurs_derivees | reparer | 2 | mapping_valeur | oui | oui | 1 | REGION : 1 valeur(s) hors base saine, 144 ligne(s) | identique a la base saine |
 | P10 | valeurs_derivees | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : REGION : 12 valeur(s) nouvelle(s), 1414 ligne(s) (appariemen |
+| P14 | ecart_inconnu | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : appariement ambigu ou partiel : {'COMMUNE': ['COMMUNE_A', 'C |
+| P13 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | LL_COM_X -> LL_COM ; LL_REG_X -> LL_REG | identique a la base saine |
+| P15 | valeurs_derivees | approbation | 2 | mapping_valeur | non | n/a | 0 | proposition (non appliquee) : UPDATE raw."education_primaire_public_2026" SET "LL_REG" = ' |
+| P16 | valeurs_derivees | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : REGION : 12 valeur(s) nouvelle(s), 5684 ligne(s) (appariemen |
+| P17 | donnee_perdue | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : COMMUNE : 5684 NULL en plus par rapport a la base saine |
