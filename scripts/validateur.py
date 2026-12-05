@@ -7,7 +7,7 @@ import duckdb
 sys.path.insert(0, "/opt/airflow/dags")
 from lineage_utils.politique import niveau, interdit_de_reparer
 
-BASE = "/opt/airflow/warehouse/lineage.duckdb"
+BASE = os.environ.get("REF_DUCKDB", "/opt/airflow/warehouse/lineage.duckdb")
 DIR = "/opt/airflow/warehouse/banc"
 ESSAI, VALID = f"{DIR}/essai.duckdb", f"{DIR}/essai_valid.duckdb"
 JSONL, ETAT = f"{DIR}/reparations.jsonl", f"{DIR}/etat_essai.json"

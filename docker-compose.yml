@@ -97,6 +97,7 @@ services:
       - ./data:/opt/airflow/data
       - ./dbt:/opt/airflow/dbt
       - duckdb-data:/opt/airflow/warehouse # entrepôt DuckDB (volume nommé, pas de dossier Windows)
+      - ./scripts:/opt/airflow/scripts
     ports:
       - "8080:8080"
     depends_on:

@@ -12,7 +12,7 @@ from difflib import SequenceMatcher
 import duckdb
 sys.path.insert(0, "/opt/airflow/dags")
 from lineage_utils.politique import niveau as niveau_politique
-BASE = "/opt/airflow/warehouse/lineage.duckdb"
+BASE = os.environ.get("REF_DUCKDB", "/opt/airflow/warehouse/lineage.duckdb")
 DIR = "/opt/airflow/warehouse/banc"
 ESSAI = f"{DIR}/essai.duckdb"
 ETAT = f"{DIR}/etat_essai.json"          # seul le champ "panne" est lu (etiquette)
