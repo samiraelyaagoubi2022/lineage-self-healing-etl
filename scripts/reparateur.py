@@ -281,7 +281,7 @@ def main():
         if any(f["decision"] == "approbation" for f in trouv) and not approuve:
             n2 = next(f for f in trouv if f["decision"] == "approbation")
             rec.update(cause=n2["cause"], decision="approbation", regle="mapping_valeur",
-                       niveau=n2["niveau"], nb_valeurs=n2["nb_valeurs"],
+                       niveau=n2["niveau"], nb_valeurs=n2["nb_valeurs"], sqls=n2["sqls"],
                        details="proposition (non appliquee) : " + " ; ".join(n2["sqls"]))
             break
         for f in trouv:
