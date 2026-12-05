@@ -10,7 +10,8 @@ Decisions : reparer | approbation | escalader | ne_pas_reparer | aucune_panne
 import json, os, shutil, subprocess, sys, time, unicodedata
 from difflib import SequenceMatcher
 import duckdb
-
+sys.path.insert(0, "/opt/airflow/dags")
+from lineage_utils.politique import niveau as niveau_politique
 BASE = "/opt/airflow/warehouse/lineage.duckdb"
 DIR = "/opt/airflow/warehouse/banc"
 ESSAI = f"{DIR}/essai.duckdb"
@@ -75,9 +76,10 @@ def similaire(a, b):
     return SequenceMatcher(None, a, b).ratio() >= SIM_MIN
 
 
-def T(table, cause, decision, regle=None, sqls=None, raison="", niveau=1, lignes=0):
+def T(table, cause, decision, regle=None, sqls=None, raison="", niveau=None, lignes=0, nb_valeurs=None):
     return {"table": table, "cause": cause, "decision": decision, "regle": regle,
-            "sqls": sqls or [], "raison": raison, "niveau": niveau, "lignes": lignes}
+            "sqls": sqls or [], "raison": raison, "lignes": lignes, "nb_valeurs": nb_valeurs,
+            "niveau": niveau_politique(cause, nb_valeurs)}
 
 
 # ---------- diagnostic ----------
@@ -158,11 +160,12 @@ def diag_donnees(t, cols):
                         % (t, c, m[0].replace("'", "''"), c, v.replace("'", "''")))
         if ok and len(nouv) <= SEUIL_VALEURS:
             out.append(T(t, "valeurs_derivees", "approbation", "mapping_valeur", sqls,
-                         f"{c} : {len(nouv)} valeur(s) hors base saine, {total} ligne(s)", 2, total))
+                         f"{c} : {len(nouv)} valeur(s) hors base saine, {total} ligne(s)",lignes=total, nb_valeurs=len(nouv)))
+
         else:
             out.append(T(t, "valeurs_derivees", "escalader", None, None,
                          f"{c} : {len(nouv)} valeur(s) nouvelle(s), {total} ligne(s) "
-                         f"(appariement unique : {ok}, seuil {SEUIL_VALEURS} valeur(s))", 3, total))
+                         f"(appariement unique : {ok}, seuil {SEUIL_VALEURS} valeur(s))",lignes=total, nb_valeurs=len(nouv)))
     return out
 
 
@@ -243,7 +246,7 @@ def ecrire_journal(e):
     with open(JSONL, "w", encoding="utf-8") as f:
         for x in anciens:
             f.write(json.dumps(x, ensure_ascii=False) + "\n")
-    L = ["| Panne | Cause | DÃ©cision | Niveau | RÃ¨gle | AppliquÃ©e | VÃ©rifiÃ©e | Builds | DÃ©tails |",
+    L = ["| Panne | Cause | Decision | Niveau | Regle | Appliquee | Verifiee | Builds | Details |",
          "|---|---|---|---|---|---|---|---|---|"]
     for x in anciens:
         v = x.get("verifie")
@@ -260,7 +263,7 @@ def main():
     print(f"== Reparateur v2, panne {panne} (diagnostic sur schema et donnees, pas sur le YAML)")
     appliquees, touchees = [], set()
     rec = {"panne": panne, "cause": None, "decision": None, "regle": None, "applique": False,
-           "verifie": None, "details": "", "niveau": 1}
+           "verifie": None, "details": "", "niveau": 1, "nb_valeurs": None}
 
     for tour in range(3):
         trouv = diagnostiquer()
@@ -271,12 +274,14 @@ def main():
         bloq = [f for f in trouv if f["decision"] in ("escalader", "ne_pas_reparer")]
         if bloq:
             b = next((f for f in bloq if f["decision"] == "ne_pas_reparer"), bloq[0])
-            rec.update(cause=b["cause"], decision=b["decision"], niveau=3,
+            rec.update(cause=b["cause"], decision=b["decision"], niveau=b["niveau"],
+                       nb_valeurs=b["nb_valeurs"],
                        details=f"aucune reparation appliquee : {b['raison']}")
             break
         if any(f["decision"] == "approbation" for f in trouv) and not approuve:
             n2 = next(f for f in trouv if f["decision"] == "approbation")
-            rec.update(cause=n2["cause"], decision="approbation", regle="mapping_valeur", niveau=2,
+            rec.update(cause=n2["cause"], decision="approbation", regle="mapping_valeur",
+                       niveau=n2["niveau"], nb_valeurs=n2["nb_valeurs"],
                        details="proposition (non appliquee) : " + " ; ".join(n2["sqls"]))
             break
         for f in trouv:
@@ -297,6 +302,7 @@ def main():
                            cause=appliquees[0]["cause"],
                            regle="+".join(sorted({f["regle"] for f in appliquees})),
                            niveau=max(f["niveau"] for f in appliquees),
+                           nb_valeurs=appliquees[0]["nb_valeurs"],
                            details=" ; ".join(f["raison"] for f in appliquees)
                            + (f" ; ECART vs base saine : {ecarts}" if ecarts else " ; identique a la base saine"))
             elif RETRIES:

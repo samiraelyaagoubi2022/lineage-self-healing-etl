@@ -1,0 +1,18 @@
+version: 1
+niveaux:
+  1: {nom: auto,        action: appliquer_et_relancer}
+  2: {nom: approbation, action: attendre_humain, timeout_h: 24}
+  3: {nom: escalade,    action: alerter_et_bloquer}
+
+causes:
+  colonne_renommee:      {niveau: 1, regle: alias}
+  type_modifie:          {niveau: 1, regle: cast}
+  verrou_transitoire:    {niveau: 1, regle: retry}
+  valeurs_derivees:      {niveau: 2, regle: mapping_valeur, max_valeurs_nouvelles: 3}
+  colonne_supprimee:     {niveau: 3}
+  lignes_perdues:        {niveau: 3}
+  donnee_perdue:         {niveau: 3}
+  ecart_inconnu:         {niveau: 3}
+  empreinte_incoherente: {niveau: 3, interdit_de_reparer: true}
+
+defaut: {niveau: 3}   # cause inconnue : on bloque, jamais on applique
