@@ -650,3 +650,33 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 
 ### Suite
 `risques.yml` + fonction `niveau()` + test de cohérence avec `reparations.jsonl`, validateur, DAG `agent_reparation`, branchement du LLM, puis comparaison LLM / règles sur P13 à P17.
+## J11 - Déclenchement automatique de `agent_reparation` (A, 2026-12-05)
+
+### Ce qui a été fait
+- `notifier_echec` (`dags/lineage_utils/echecs.py`) appelle `declencher_reparation(context, enreg)` après un échec de `dbt_build`.
+- Conditions de déclenchement : jamais pour `agent_reparation` lui-même, jamais en double (aucun run `running` ou `queued`), et seulement si `echecs_dbt` est présent et non vide dans l'enregistrement.
+- Le run créé porte l'identifiant `auto__<dag>__<run_id>` et `max_active_runs=1` est posé sur `agent_reparation`.
+- `approuve` (capteur) écrit dans son log `En attente d'approbation : <étiquette>` et crée un marqueur `<étiquette>.attente` à chaque passage.
+- `scripts/approuver.py` vérifie qu'un marqueur `.attente` existe : sinon il répond `etiquette inconnue` et liste les demandes en attente.
+
+### Tests
+| Test | Scénario | Résultat |
+|---|---|---|
+| 1 | P01 injectée, `dbt_build` lancé (20:01) | `dbt_build` en `failed`. Run `auto__dbt_build__manual__2026-12-05T20:01:35+00:00` créé à 20:02:46, soit 1 s après l'échec. Les 9 tâches sont `success` (`attendre_approbation` et `escalade` en `skipped`). `relancer_dbt_build` (20:03:58 à 20:04:45) a relancé `dbt_build`, en `success`. `REGION` présente et `REGIONX` absente dans `raw.education_college_public_2023`. |
+| 2 | `echec_volontaire` (échec Airflow pur) | Première version : l'agent s'est déclenché à tort (la condition portait sur le nom de la tâche, qui contient « dbt »). Corrigé : condition sur `echecs_dbt`. Rejeu à 20:39 : aucun run `auto__`, `failures.jsonl` avec `run_results` périmé, log `REPARATION : ignore : aucun noeud dbt en echec`. |
+| 3 | P15 injectée, refus humain (niveau 2) | Run `auto__...20:15:33` en `failed`. `attendre_approbation` en `failed`, `appliquer`, `relancer_dbt_build` et `maj_reference` en `upstream_failed`. Comptage `Fes Meknes` = 1035 avec la base non restaurée : rien n'a été appliqué. |
+| 4 | Nouveau `approuver.py` (P15, 20:55) | `AR_FAUX` rejeté avec la liste des demandes en attente (`AR_205T2055030000`). Refus avec la vraie étiquette accepté. À 21:00:54, `appliquer` et `relancer_dbt_build` sont en `upstream_failed` (lignes `attendre_approbation` et `maj_reference` absentes de la sortie relevée : échec du capteur déduit). Comptage `Fes Meknes` = 1035 après la fin du run, base non restaurée : rien n'a été appliqué. |
+
+### Incidents
+- Branchement trop large (test 2) : l'agent réagissait à tout échec de la tâche `dbt_build`. Corrigé après observation, donc le test 2 initial est un échec documenté.
+- Refus avec un mauvais identifiant (`AR_auto__dbt_build__...` au lieu de `AR_205T2015330000`) : `approuver.py` a répondu `refuse` sans erreur, et le run est resté bloqué 29 minutes (20:16 à 20:45) en `up_for_reschedule`. Le même défaut explique les 5 minutes de testB4. Corrigé par la vérification des marqueurs `.attente`.
+- Chevauchement des runs `auto__` de 20:14 et 20:15 pendant des manipulations de la base (le premier est sans valeur comme preuve).
+- Restauration trop précoce de la base avant le comptage de testB3 : comptage invalide. Refus de testB3 prouvé seulement par les états du DAG et l'absence d'écriture pendant le run.
+
+### Limites
+- `agent_reparation` n'a pas de `on_failure_callback` : l'absence de boucle est triviale. La garde `ti.dag_id == DAG_REPARATION` est une seconde protection non éprouvée.
+- Un échec dbt sans `run_results.json` (P06, verrou DuckDB, rc=2) ne déclenche pas l'agent.
+- L'étiquette ne garde que 14 caractères alphanumériques du run_id (jour du mois, heure, seconde) : deux runs à la même heure à un mois d'écart auraient la même étiquette.
+- Les marqueurs `.attente` anciens ne sont pas nettoyés (sans effet, aucun capteur ne les lit), et un ancien `.json` d'approbation de même étiquette serait relu : vider `warehouse/approbations/` avant chaque test.
+- Un refus écrit avant le premier passage du capteur est maintenant rejeté : il faut attendre `up_for_reschedule`.
+- Déclenchement manuel du `dbt_build`, approbation par fichier, pannes injectées et non réelles, base de référence écrasée après un run vert.
