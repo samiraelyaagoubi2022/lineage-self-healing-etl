@@ -611,3 +611,42 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 - **Réparation automatique :** Le réparateur à règles (`scripts/reparateur.py`) a résolu **14 pannes sur 15**. Les règles appliquées sont `alias` (renommage), `cast` (changement de type BLOB vers VARCHAR) et `mapping_valeur` (correction de libellé).
 - **Sécurité (Prise de décision) :** Pour les pannes critiques (P07 : colonne supprimée, P08 : perte de lignes, P09 : empreinte falsifiée), le système a correctement décidé de **ne pas réparer** et d'escalader à un humain. Cela évite une fausse réparation silencieuse qui aurait faussé les données.
 - **Preuves :** Le tableau détaillé « Trouvé / Attendu » est dans `docs/trouve_attendu_j10.md`. Le journal complet des réparations avec les décisions prises est dans `banc/reparations.md` et `banc/reparations.jsonl`.
+
+## J11 - Réparateur à règles v2 : diagnostic indépendant (A, 2026-12-05)
+
+### Ce qui a changé
+- L'ancien `reparateur.py` (v1) lisait `decision_attendue` et `reparation_attendue` dans `etat_essai.json`, donc dans la vérité terrain du YAML : il exécutait la réparation prévue sans diagnostiquer. Ses « 10/10 conformes » étaient tautologiques. Il est conservé comme trace (`scripts/reparateur_v1_execution.py`).
+- Le v2 ne lit que l'étiquette `panne`. Il compare `essai.duckdb` à la base saine (schéma, nombre de lignes, empreinte `_sha256`, valeurs), choisit la règle ou escalade, puis vérifie par nombre de lignes + empreinte du contenu contre la base saine.
+- Règles : `alias` (simple et multiple, appariement strict : même type, candidate unique dans les deux sens, ressemblance de nom ou synonyme `REGION`/`LL_REG`, `COMMUNE`/`LL_COM`, `PROVINCE`/`LL_PROV`), `cast` (BLOB vers VARCHAR, et autre type vers VARCHAR seulement si aucun NULL créé), `mapping_valeur` (niveau 2, approbation), `retry` (verrou).
+- Décisions possibles : `reparer`, `approbation`, `escalader`, `ne_pas_reparer`. Plafond de 3 builds.
+
+### Résultats
+- **20/20 pannes conformes** : P01 à P10, H01 à H05, P13 à P17.
+- Répartition : 8 réparées au niveau 1 (P01 à P05, H01, H02, H04) ; P13 réparée (alias double) ; P06 réparée par retry ; H03 réparée au niveau 2 avec `--approuve` ; P15 en `approbation` ; 7 non réparées par décision (P07, P08, P10, H05, P14, P16, P17 escaladées) et P09 `ne_pas_reparer`.
+- Aucune fausse réparation.
+- P09 : le v2 la classe `ne_pas_reparer` (l'agent LLM la classait `escalader` 3 fois sur 3).
+- P14 (deux candidates `COMMUNE_A` / `COMMUNE_B`) : escalade, aucun choix au hasard.
+- Tableau : `banc/reparations.md` ; comparaison au YAML : `scripts/comparer_reparations.py`.
+
+### Réserves (à reprendre dans le rapport)
+1. **Critère de niveau 2 modifié après observation.** Premier passage : 13/14 conformes. H03 (144 lignes, 1 valeur nouvelle) avait été escaladée à cause d'un seuil de 100 lignes choisi arbitrairement. Le critère est devenu « nombre de valeurs nouvelles <= 3 » (`SEUIL_VALEURS`). H03 n'est donc pas une validation indépendante ; la validation du nouveau critère vient de P15 (1 valeur, approbation) et P16 (12 valeurs, escalade), non vues avant.
+2. **P06 : premier essai en échec.** Le diagnostic ouvrait `essai.duckdb` et plantait avec `Could not set lock` avant tout `dbt build` : le retry codé dans `build()` n'était jamais atteint. Corrigé par une reprise dans `scal()` (3 reprises, 15 s). Validé ensuite : `verrou_transitoire / retry`, 2 attentes de 15 s. Un premier test sans verrou actif (verrou expiré) avait été écarté.
+3. **P17 est quasi identique à P12** (conversion destructive de `COMMUNE`, perte totale), donc peu informative. Un cas de perte partielle de NULL reste à tester.
+4. **Séparation des pannes** : 15 pannes vues pendant le développement des règles (P01 à P10, H01 à H05), 5 vues après (P13 à P17).
+5. **P13 à P17** : vérité terrain écrite avant exécution mais commitée après (`69f36fc`).
+
+### Limites
+- La base saine sert de référence de schéma et de valeurs ; en production il faudrait un instantané pris après un run vert.
+- Pannes conçues par nous ; règles écrites en connaissant P01 à P10.
+- Le verrou de P06 est artificiel (un processus, 40 s). Le cas « panne + verrou » n'est pas couvert (`appliquer()` n'a pas de reprise).
+- Le niveau 2 n'a jamais été approuvé par un humain réel (`--approuve` simule l'approbation).
+- Le niveau (1, 2, 3) est calculé dans le code ; `risques.yml` et son test de cohérence restent à écrire.
+
+### Corrections annexes
+- `injecter_panne.py` : faux avertissement « injection non verifiee » pour les alias (test à l'envers), corrigé (commit séparé).
+- `reparations.md` : séparateur `|` dans les détails remplacé par `;`.
+- Bilan J10 corrigé : « 14/15 réparées » était faux. Les chiffres du J10 reposaient sur l'ancien réparateur v1 (exécution du plan du YAML) et ne valent pas diagnostic.
+- Écarts à clarifier : modèle LLM (`gpt-oss-120b` dans ces notes, `llama-3.3-70b-versatile` par défaut dans `agent_reparateur.py`) ; `NOTES.md` contient le bilan J10 en double.
+
+### Suite
+`risques.yml` + fonction `niveau()` + test de cohérence avec `reparations.jsonl`, validateur, DAG `agent_reparation`, branchement du LLM, puis comparaison LLM / règles sur P13 à P17.
