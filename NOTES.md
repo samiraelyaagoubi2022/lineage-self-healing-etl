@@ -680,3 +680,9 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 - Les marqueurs `.attente` anciens ne sont pas nettoyés (sans effet, aucun capteur ne les lit), et un ancien `.json` d'approbation de même étiquette serait relu : vider `warehouse/approbations/` avant chaque test.
 - Un refus écrit avant le premier passage du capteur est maintenant rejeté : il faut attendre `up_for_reschedule`.
 - Déclenchement manuel du `dbt_build`, approbation par fichier, pannes injectées et non réelles, base de référence écrasée après un run vert.
+## J11 - Validateur indépendant (A, 2026-12-05)
+
+- `scripts/validateur.py` lit le journal, travaille sur sa copie (`essai_valid.duckdb`) et rend `valide`, `rejete` ou `rien_a_valider`. Contrôles : politique (`risques.yml`), liste blanche SQL (UPDATE/ALTER sur `raw`, sans `_*`, sans `;`), schéma, nombre de lignes et empreinte de toutes les tables `raw` contre la référence, `dbt build` sans error ni fail.
+- Les 3 verdicts réels du DAG (P15, 20:15, 20:17 et 20:56) sont `valide`.
+- `scripts/test_validateur.py` : 8 propositions rejouées dans un dossier temporaire (`BANC_DIR`). Résultat : 8/8 conformes (1 bonne réparation validée, 7 mauvaises rejetées : mauvaise valeur, réparation vide, DELETE, `_sha256`, deux instructions, cast avec perte, niveau 3).
+- Réserves : cas écrits après lecture du code du validateur et commités après exécution ; le cas 7 est rejeté par le schéma et non par un contrôle des NULL ; seule la voie `approbation` est testée ; référence unique (une mise à jour légitime de la source serait rejetée) ; tâche `valider` lancée avec `|| true`.
