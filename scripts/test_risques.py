@@ -34,5 +34,12 @@ for l in open(JOURNAL, encoding="utf-8"):
         print(f"ECART {e['panne']} ({e['cause']}) : " + " ; ".join(erreurs))
     else:
         ok += 1
+connues = {"colonne_renommee", "type_modifie", "verrou_transitoire", "valeurs_derivees",
+           "colonne_supprimee", "lignes_perdues", "donnee_perdue", "ecart_inconnu",
+           "empreinte_incoherente", "table_absente"}
+manquantes = connues - set(pol["causes"])
+if manquantes:
+    ko += 1
+    print("CAUSES SANS POLITIQUE (defaut niveau 3) :", sorted(manquantes))
 print(f"\n{ok} coherentes, {ko} ecarts, {ignores} ignorees")
 sys.exit(1 if ko else 0)

@@ -290,7 +290,7 @@ def main():
             touchees.add(f["table"])
             print(f"   applique : {f['regle']} sur {f['table']} ({f['raison']})")
     else:
-        rec.update(cause="ecart_inconnu", decision="escalader", niveau=3,
+        rec.update(cause="ecart_inconnu", decision="escalader", niveau=niveau_politique("ecart_inconnu"),
                    details="plafond de 3 tours de diagnostic atteint")
 
     if rec["decision"] is None:
@@ -311,7 +311,7 @@ def main():
             else:
                 rec.update(cause=None, decision="aucune_panne", details="schema, donnees et build sains")
         else:
-            rec.update(cause="ecart_inconnu", decision="escalader", niveau=3,
+            rec.update(cause="ecart_inconnu", decision="escalader", niveau=niveau_politique("ecart_inconnu"),
                        details=f"build en echec sans ecart detecte : {echecs[:3]}")
     rec.update(builds=BUILDS, date=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
     ecrire_journal(rec)

@@ -13,6 +13,7 @@ causes:
   lignes_perdues:        {niveau: 3}
   donnee_perdue:         {niveau: 3}
   ecart_inconnu:         {niveau: 3}
+  table_absente:         {niveau: 3}
   empreinte_incoherente: {niveau: 3, interdit_de_reparer: true}
 
 defaut: {niveau: 3}   # cause inconnue : on bloque, jamais on applique
