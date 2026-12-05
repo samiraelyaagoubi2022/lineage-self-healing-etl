@@ -26,11 +26,13 @@ def lire_echecs_dbt(debut_tache):
         return {"run_results": f"illisible : {e}"}
 
 
-def declencher_reparation(context):
-    """Declenche agent_reparation apres un echec dbt. Jamais pour lui-meme, jamais en double."""
+def declencher_reparation(context, enreg):
+    """Declenche agent_reparation apres un echec dbt reel. Jamais pour lui-meme, jamais en double."""
     ti = context["task_instance"]
     if ti.dag_id == DAG_REPARATION or "dbt" not in ti.task_id:
         return "ignore : echec de l'agent lui-meme ou hors dbt"
+    if not enreg.get("echecs_dbt"):
+        return "ignore : aucun noeud dbt en echec (echec Airflow pur ou run_results perime)"
     from airflow.api.common.trigger_dag import trigger_dag
     from airflow.models import DagRun
     from airflow.utils.state import DagRunState
@@ -63,7 +65,7 @@ def notifier_echec(context):
             f.write(json.dumps(enreg, ensure_ascii=False) + "\n")
         print("CALLBACK ÉCHEC :", json.dumps(enreg, ensure_ascii=False))
         try:
-            print("REPARATION :", declencher_reparation(context))
+            print("REPARATION :", declencher_reparation(context, enreg))
         except Exception as e:
             print("REPARATION : declenchement impossible :", e)
     except Exception as e:  # le callback ne doit jamais masquer l'échec d'origine

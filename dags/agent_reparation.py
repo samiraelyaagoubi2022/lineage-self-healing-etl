@@ -62,6 +62,10 @@ def decider(run_id, **_):
 
 
 def approuve(run_id, **_):
+    import os
+    os.makedirs(APPROBATIONS, exist_ok=True)
+    print("En attente d'approbation :", etiquette(run_id))
+    open(f"{APPROBATIONS}/{etiquette(run_id)}.attente", "w").close()
     f = f"{APPROBATIONS}/{etiquette(run_id)}.json"
     if not os.path.exists(f):
         return False
