@@ -298,10 +298,10 @@ def main():
                            regle="+".join(sorted({f["regle"] for f in appliquees})),
                            niveau=max(f["niveau"] for f in appliquees),
                            details=" ; ".join(f["raison"] for f in appliquees)
-                           + (f" | ECART vs base saine : {ecarts}" if ecarts else " | identique a la base saine"))
+                           + (f" ; ECART vs base saine : {ecarts}" if ecarts else " ; identique a la base saine"))
             elif RETRIES:
                 rec.update(cause="verrou_transitoire", decision="reparer", regle="retry", applique=True,
-                           details=f"build reussi apres {RETRIES} attente(s) de 30 s")
+                           details=f"acces a la base apres {RETRIES} attente(s) de 15 s")
             else:
                 rec.update(cause=None, decision="aucune_panne", details="schema, donnees et build sains")
         else:

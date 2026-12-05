@@ -18,4 +18,5 @@
 | P15 | valeurs_derivees | approbation | 2 | mapping_valeur | non | n/a | 0 | proposition (non appliquee) : UPDATE raw."education_primaire_public_2026" SET "LL_REG" = ' |
 | P16 | valeurs_derivees | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : REGION : 12 valeur(s) nouvelle(s), 5684 ligne(s) (appariemen |
 | P17 | donnee_perdue | escalader | 3 | - | non | n/a | 0 | aucune reparation appliquee : COMMUNE : 5684 NULL en plus par rapport a la base saine |
-| P01 | verrou_transitoire | reparer | 1 | retry | oui | n/a | 1 | build reussi apres 2 attente(s) de 30 s |
+| P06 | verrou_transitoire | reparer | 1 | retry | oui | n/a | 1 | acces a la base apres 2 attente(s) de 15 s |
+| P01 | colonne_renommee | reparer | 1 | alias | oui | oui | 1 | REGIONX -> REGION ; identique a la base saine |
