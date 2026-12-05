@@ -32,11 +32,23 @@ assert ESSAI != BASE
 
 # ---------- acces base ----------
 def scal(db, sql, params=None):
-    con = duckdb.connect(db, read_only=True)
-    try:
-        return con.execute(sql, params or []).fetchall()
-    finally:
-        con.close()
+    derniere = None
+    for tentative in range(4):                      # 1 essai + 3 reprises
+        try:
+            con = duckdb.connect(db, read_only=True)
+            try:
+                return con.execute(sql, params or []).fetchall()
+            finally:
+                con.close()
+        except duckdb.IOException as e:
+            if "Could not set lock" not in str(e):
+                raise
+            derniere = e
+            global RETRIES
+            RETRIES += 1
+            print(f"   verrou DuckDB, attente 15 s (reprise {tentative + 1}/3)", flush=True)
+            time.sleep(15)
+    raise derniere
 
 
 def lire_schema(db):

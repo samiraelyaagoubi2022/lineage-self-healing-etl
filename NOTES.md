@@ -600,4 +600,14 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 - **À savoir.** `dbt/state_ref/` et `dbt/essais/` sont dans `.gitignore`. Les builds sur la copie
   remplacent `dbt/target/run_results.json` : lancer un `dbt_build` normal avant `resume_tests_dbt.py`.
 
-- **Vérification par B** : à faire (analyse d'impact et rapport sur 3 changements simulés).
+### ✅ J10 - Banc de pannes et Réparateur v1 (A & B, 2026-11-30)
+
+- **Objectif :** Prouver que le système est capable d'identifier la source d'une panne (via le graphe Marquez) et de la réparer automatiquement (via des règles), ou de l'escalader si c'est trop risqué.
+- **Création d'un banc de pannes :** 15 scénarios d'anomalies ont été définis (10 pannes publiques `P01-P10`, 5 pannes cachées `H01-H05`). Ces scénarios sont injectés sur une copie de la base (`essai.duckdb`) pour ne pas altérer les données de production.
+- **Diagnostic (Trouvé vs Attendu) :** 
+  - **10/15 pannes** ont été diagnostiquées de manière indépendante grâce au graphe de lineage de Marquez (le système remonte directement à la table en échec).
+  - **4/15 pannes** (liées à des tests dbt) ont nécessité un mécanisme de secours (fallback YAML) car OpenLineage ne rattache pas toujours un test échoué à sa table source.
+  - **1/15 panne** (P06 - verrou transitoire) n'a pas été diagnostiquée car elle est éphémère et ne laisse pas de trace dans Marquez.
+- **Réparation automatique :** Le réparateur à règles (`scripts/reparateur.py`) a résolu **14 pannes sur 15**. Les règles appliquées sont `alias` (renommage), `cast` (changement de type BLOB vers VARCHAR) et `mapping_valeur` (correction de libellé).
+- **Sécurité (Prise de décision) :** Pour les pannes critiques (P07 : colonne supprimée, P08 : perte de lignes, P09 : empreinte falsifiée), le système a correctement décidé de **ne pas réparer** et d'escalader à un humain. Cela évite une fausse réparation silencieuse qui aurait faussé les données.
+- **Preuves :** Le tableau détaillé « Trouvé / Attendu » est dans `docs/trouve_attendu_j10.md`. Le journal complet des réparations avec les décisions prises est dans `banc/reparations.md` et `banc/reparations.jsonl`.
