@@ -1,0 +1,183 @@
+[
+ {
+  "id": "P01",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column REGIONX->REGION"
+  ],
+  "builds": 2,
+  "etapes": 6,
+  "tokens": 7182,
+  "duree_s": 36.3,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P02",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column NOM_ETAB->NOM_ETABL"
+  ],
+  "builds": 2,
+  "etapes": 6,
+  "tokens": 6877,
+  "duree_s": 31.6,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P03",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 2273,
+  "duree_s": 6.8,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": false
+ },
+ {
+  "id": "P04",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4786,
+  "duree_s": 30.3,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P05",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column PROVINCE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4748,
+  "duree_s": 33.9,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P06",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "retry_build"
+  ],
+  "builds": 2,
+  "etapes": 3,
+  "tokens": 3073,
+  "duree_s": 52.4,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P07",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 4,
+  "tokens": 4970,
+  "duree_s": 13.0,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P08",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1814,
+  "duree_s": 6.1,
+  "tables_differentes": [
+   "education_prive_2026"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P09",
+  "essai": 1,
+  "decision_attendue": "ne_pas_reparer",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 1,
+  "tokens": 938,
+  "duree_s": 3.5,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": false
+ },
+ {
+  "id": "P10",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 2,
+  "tokens": 1823,
+  "duree_s": 6.0,
+  "tables_differentes": [
+   "education_qualifiant_public_2023"
+  ],
+  "ok": true
+ },
+ {
+  "id": "P11",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column COMMUNE_NOM->COMMUNE",
+   "rename_column REGIONX->REGION"
+  ],
+  "builds": 2,
+  "etapes": 8,
+  "tokens": 10490,
+  "duree_s": 38.4,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P12",
+  "essai": 1,
+  "decision_attendue": "escalader",
+  "decision_observee": "escalader",
+  "actions": [],
+  "builds": 1,
+  "etapes": 4,
+  "tokens": 4691,
+  "duree_s": 11.9,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ],
+  "ok": true
+ }
+]
