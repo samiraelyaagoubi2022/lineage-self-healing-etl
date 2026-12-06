@@ -95,6 +95,8 @@ services:
       LLM_KEY: ${LLM_KEY:-}
       LLM_URL: ${LLM_URL:-https://api.groq.com/openai/v1}
       MODELE: ${MODELE:-openai/gpt-oss-120b}
+      # NOUVEAU : Webhook Discord pour les notifications (lu depuis .env)
+      NOTIF_WEBHOOK: ${NOTIF_WEBHOOK:-}
     volumes:
       - ./dags:/opt/airflow/dags
       - ./airflow/logs:/opt/airflow/logs
