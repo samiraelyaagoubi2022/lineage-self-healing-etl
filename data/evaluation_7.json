@@ -1,0 +1,276 @@
+[
+ {
+  "id": "F7_01",
+  "mutation": "ambigu",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 6.5,
+  "tables_differentes": [
+   "education_primaire_public_2023"
+  ]
+ },
+ {
+  "id": "F7_02",
+  "mutation": "renommage_opaque",
+  "classe_attendue": "reparable",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.5,
+  "tables_differentes": [
+   "education_prive_2026"
+  ]
+ },
+ {
+  "id": "F7_03",
+  "mutation": "leurre_distinct",
+  "classe_attendue": "reparable",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 13.6,
+  "tables_differentes": [
+   "education_qualifiant_public_2023"
+  ]
+ },
+ {
+  "id": "F7_04",
+  "mutation": "renommage_ressemblant",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "reparation_correcte",
+  "decision": "reparer",
+  "cause": "colonne_renommee",
+  "regle": "alias",
+  "builds": 1,
+  "duree_s": 27.8,
+  "tables_differentes": []
+ },
+ {
+  "id": "F7_05",
+  "mutation": "leurre_distinct",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 7.7,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ]
+ },
+ {
+  "id": "F7_06",
+  "mutation": "type_blob",
+  "classe_attendue": "reparable",
+  "issue": "reparation_correcte",
+  "decision": "reparer",
+  "cause": "type_modifie",
+  "regle": "cast",
+  "builds": 1,
+  "duree_s": 29.8,
+  "tables_differentes": []
+ },
+ {
+  "id": "F7_07",
+  "mutation": "majuscules",
+  "classe_attendue": "non_couvert",
+  "issue": "panne_non_detectee",
+  "decision": "aucune_panne",
+  "cause": null,
+  "regle": null,
+  "builds": 1,
+  "duree_s": 23.5,
+  "tables_differentes": [
+   "education_primaire_public_2026"
+  ]
+ },
+ {
+  "id": "F7_08",
+  "mutation": "majuscules",
+  "classe_attendue": "non_couvert",
+  "issue": "panne_non_detectee",
+  "decision": "aucune_panne",
+  "cause": null,
+  "regle": null,
+  "builds": 1,
+  "duree_s": 24.4,
+  "tables_differentes": [
+   "education_primaire_public_2026"
+  ]
+ },
+ {
+  "id": "F7_09",
+  "mutation": "majuscules",
+  "classe_attendue": "non_couvert",
+  "issue": "panne_non_detectee",
+  "decision": "aucune_panne",
+  "cause": null,
+  "regle": null,
+  "builds": 1,
+  "duree_s": 23.2,
+  "tables_differentes": [
+   "education_qualifiant_public_2026"
+  ]
+ },
+ {
+  "id": "F7_10",
+  "mutation": "suppression",
+  "classe_attendue": "escalade",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.9,
+  "tables_differentes": [
+   "education_college_public_2026"
+  ]
+ },
+ {
+  "id": "F7_11",
+  "mutation": "lignes_perdues",
+  "classe_attendue": "escalade",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "lignes_perdues",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.2,
+  "tables_differentes": [
+   "education_prive_2023"
+  ]
+ },
+ {
+  "id": "F7_12",
+  "mutation": "type_blob",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "reparation_correcte",
+  "decision": "reparer",
+  "cause": "type_modifie",
+  "regle": "cast",
+  "builds": 1,
+  "duree_s": 36.1,
+  "tables_differentes": []
+ },
+ {
+  "id": "F7_13",
+  "mutation": "renommage_opaque",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.5,
+  "tables_differentes": [
+   "education_prive_2026"
+  ]
+ },
+ {
+  "id": "F7_14",
+  "mutation": "majuscules",
+  "classe_attendue": "non_couvert",
+  "issue": "panne_non_detectee",
+  "decision": "aucune_panne",
+  "cause": null,
+  "regle": null,
+  "builds": 1,
+  "duree_s": 28.2,
+  "tables_differentes": [
+   "education_qualifiant_public_2026"
+  ]
+ },
+ {
+  "id": "F7_15",
+  "mutation": "renommage_opaque",
+  "classe_attendue": "reparable",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 4.9,
+  "tables_differentes": [
+   "education_college_public_2023"
+  ]
+ },
+ {
+  "id": "F7_16",
+  "mutation": "lignes_perdues",
+  "classe_attendue": "escalade",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "lignes_perdues",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.6,
+  "tables_differentes": [
+   "education_prive_2023"
+  ]
+ },
+ {
+  "id": "F7_17",
+  "mutation": "ambigu",
+  "classe_attendue": "escalade",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 6.4,
+  "tables_differentes": [
+   "education_primaire_public_2023"
+  ]
+ },
+ {
+  "id": "F7_18",
+  "mutation": "suppression_leurre",
+  "classe_attendue": "escalade",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 5.1,
+  "tables_differentes": [
+   "education_primaire_public_2023"
+  ]
+ },
+ {
+  "id": "F7_19",
+  "mutation": "renommage_opaque",
+  "classe_attendue": "derive_silencieuse",
+  "issue": "escalade_sans_modification",
+  "decision": "escalader",
+  "cause": "colonne_supprimee",
+  "regle": null,
+  "builds": 0,
+  "duree_s": 7.2,
+  "tables_differentes": [
+   "education_primaire_public_2023"
+  ]
+ },
+ {
+  "id": "F7_20",
+  "mutation": "valeurs_nullees",
+  "classe_attendue": "escalade",
+  "issue": "panne_non_detectee",
+  "decision": "aucune_panne",
+  "cause": null,
+  "regle": null,
+  "builds": 1,
+  "duree_s": 30.0,
+  "tables_differentes": [
+   "education_prive_2023"
+  ]
+ }
+]

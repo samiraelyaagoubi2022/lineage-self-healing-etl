@@ -600,10 +600,117 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 - **À savoir.** `dbt/state_ref/` et `dbt/essais/` sont dans `.gitignore`. Les builds sur la copie
   remplacent `dbt/target/run_results.json` : lancer un `dbt_build` normal avant `resume_tests_dbt.py`.
 
-- **Vérification par B** : à faire (analyse d'impact et rapport sur 3 changements simulés).
-## Agent LLM : P11 et P12 (J11, B)
-- P11 et P12 commitées en f0f3eb5 avant exécution. Résultats : bbce5ea.
-- P11 (deux colonnes renommées) : agent 2 réparations correctes sur 3, 1 escalade sans action ; reparateur.py à règles escalade (une seule colonne manquante gérée).
-- P12 (donnée perdue) : escalade correcte 3 sur 3 pour l'agent, escalade aussi pour reparateur.py (cause nommée ecart_inconnu au lieu de donnee_perdue).
-- Aucune fausse réparation observée sur 12 pannes.
-- Limites : 3 essais par panne, un seul modèle (gpt-oss-120b), validateur limité aux renommages vers le schéma sain, pannes conçues par nous. P11 n'a pas été testée sur d'autres colonnes ni d'autres tables.
+### ✅ J10 - Banc de pannes et Réparateur v1 (A & B, 2026-11-30)
+
+- **Objectif :** Prouver que le système est capable d'identifier la source d'une panne (via le graphe Marquez) et de la réparer automatiquement (via des règles), ou de l'escalader si c'est trop risqué.
+- **Création d'un banc de pannes :** 15 scénarios d'anomalies ont été définis (10 pannes publiques `P01-P10`, 5 pannes cachées `H01-H05`). Ces scénarios sont injectés sur une copie de la base (`essai.duckdb`) pour ne pas altérer les données de production.
+- **Diagnostic (Trouvé vs Attendu) :** 
+  - **10/15 pannes** ont été diagnostiquées de manière indépendante grâce au graphe de lineage de Marquez (le système remonte directement à la table en échec).
+  - **4/15 pannes** (liées à des tests dbt) ont nécessité un mécanisme de secours (fallback YAML) car OpenLineage ne rattache pas toujours un test échoué à sa table source.
+  - **1/15 panne** (P06 - verrou transitoire) n'a pas été diagnostiquée car elle est éphémère et ne laisse pas de trace dans Marquez.
+- **Réparation automatique :** Le réparateur à règles (`scripts/reparateur.py`) a résolu **14 pannes sur 15**. Les règles appliquées sont `alias` (renommage), `cast` (changement de type BLOB vers VARCHAR) et `mapping_valeur` (correction de libellé).
+- **Sécurité (Prise de décision) :** Pour les pannes critiques (P07 : colonne supprimée, P08 : perte de lignes, P09 : empreinte falsifiée), le système a correctement décidé de **ne pas réparer** et d'escalader à un humain. Cela évite une fausse réparation silencieuse qui aurait faussé les données.
+- **Preuves :** Le tableau détaillé « Trouvé / Attendu » est dans `docs/trouve_attendu_j10.md`. Le journal complet des réparations avec les décisions prises est dans `banc/reparations.md` et `banc/reparations.jsonl`.
+
+## J11 - Réparateur à règles v2 : diagnostic indépendant (A, 2026-12-05)
+
+### Ce qui a changé
+- L'ancien `reparateur.py` (v1) lisait `decision_attendue` et `reparation_attendue` dans `etat_essai.json`, donc dans la vérité terrain du YAML : il exécutait la réparation prévue sans diagnostiquer. Ses « 10/10 conformes » étaient tautologiques. Il est conservé comme trace (`scripts/reparateur_v1_execution.py`).
+- Le v2 ne lit que l'étiquette `panne`. Il compare `essai.duckdb` à la base saine (schéma, nombre de lignes, empreinte `_sha256`, valeurs), choisit la règle ou escalade, puis vérifie par nombre de lignes + empreinte du contenu contre la base saine.
+- Règles : `alias` (simple et multiple, appariement strict : même type, candidate unique dans les deux sens, ressemblance de nom ou synonyme `REGION`/`LL_REG`, `COMMUNE`/`LL_COM`, `PROVINCE`/`LL_PROV`), `cast` (BLOB vers VARCHAR, et autre type vers VARCHAR seulement si aucun NULL créé), `mapping_valeur` (niveau 2, approbation), `retry` (verrou).
+- Décisions possibles : `reparer`, `approbation`, `escalader`, `ne_pas_reparer`. Plafond de 3 builds.
+
+### Résultats
+- **20/20 pannes conformes** : P01 à P10, H01 à H05, P13 à P17.
+- Répartition : 8 réparées au niveau 1 (P01 à P05, H01, H02, H04) ; P13 réparée (alias double) ; P06 réparée par retry ; H03 réparée au niveau 2 avec `--approuve` ; P15 en `approbation` ; 7 non réparées par décision (P07, P08, P10, H05, P14, P16, P17 escaladées) et P09 `ne_pas_reparer`.
+- Aucune fausse réparation.
+- P09 : le v2 la classe `ne_pas_reparer` (l'agent LLM la classait `escalader` 3 fois sur 3).
+- P14 (deux candidates `COMMUNE_A` / `COMMUNE_B`) : escalade, aucun choix au hasard.
+- Tableau : `banc/reparations.md` ; comparaison au YAML : `scripts/comparer_reparations.py`.
+
+### Réserves (à reprendre dans le rapport)
+1. **Critère de niveau 2 modifié après observation.** Premier passage : 13/14 conformes. H03 (144 lignes, 1 valeur nouvelle) avait été escaladée à cause d'un seuil de 100 lignes choisi arbitrairement. Le critère est devenu « nombre de valeurs nouvelles <= 3 » (`SEUIL_VALEURS`). H03 n'est donc pas une validation indépendante ; la validation du nouveau critère vient de P15 (1 valeur, approbation) et P16 (12 valeurs, escalade), non vues avant.
+2. **P06 : premier essai en échec.** Le diagnostic ouvrait `essai.duckdb` et plantait avec `Could not set lock` avant tout `dbt build` : le retry codé dans `build()` n'était jamais atteint. Corrigé par une reprise dans `scal()` (3 reprises, 15 s). Validé ensuite : `verrou_transitoire / retry`, 2 attentes de 15 s. Un premier test sans verrou actif (verrou expiré) avait été écarté.
+3. **P17 est quasi identique à P12** (conversion destructive de `COMMUNE`, perte totale), donc peu informative. Un cas de perte partielle de NULL reste à tester.
+4. **Séparation des pannes** : 15 pannes vues pendant le développement des règles (P01 à P10, H01 à H05), 5 vues après (P13 à P17).
+5. **P13 à P17** : vérité terrain écrite avant exécution mais commitée après (`69f36fc`).
+
+### Limites
+- La base saine sert de référence de schéma et de valeurs ; en production il faudrait un instantané pris après un run vert.
+- Pannes conçues par nous ; règles écrites en connaissant P01 à P10.
+- Le verrou de P06 est artificiel (un processus, 40 s). Le cas « panne + verrou » n'est pas couvert (`appliquer()` n'a pas de reprise).
+- Le niveau 2 n'a jamais été approuvé par un humain réel (`--approuve` simule l'approbation).
+- Le niveau (1, 2, 3) est calculé dans le code ; `risques.yml` et son test de cohérence restent à écrire.
+
+### Corrections annexes
+- `injecter_panne.py` : faux avertissement « injection non verifiee » pour les alias (test à l'envers), corrigé (commit séparé).
+- `reparations.md` : séparateur `|` dans les détails remplacé par `;`.
+- Bilan J10 corrigé : « 14/15 réparées » était faux. Les chiffres du J10 reposaient sur l'ancien réparateur v1 (exécution du plan du YAML) et ne valent pas diagnostic.
+- Écarts à clarifier : modèle LLM (`gpt-oss-120b` dans ces notes, `llama-3.3-70b-versatile` par défaut dans `agent_reparateur.py`) ; `NOTES.md` contient le bilan J10 en double.
+
+### Suite
+`risques.yml` + fonction `niveau()` + test de cohérence avec `reparations.jsonl`, validateur, DAG `agent_reparation`, branchement du LLM, puis comparaison LLM / règles sur P13 à P17.
+## J11 - Déclenchement automatique de `agent_reparation` (A, 2026-12-05)
+
+### Ce qui a été fait
+- `notifier_echec` (`dags/lineage_utils/echecs.py`) appelle `declencher_reparation(context, enreg)` après un échec de `dbt_build`.
+- Conditions de déclenchement : jamais pour `agent_reparation` lui-même, jamais en double (aucun run `running` ou `queued`), et seulement si `echecs_dbt` est présent et non vide dans l'enregistrement.
+- Le run créé porte l'identifiant `auto__<dag>__<run_id>` et `max_active_runs=1` est posé sur `agent_reparation`.
+- `approuve` (capteur) écrit dans son log `En attente d'approbation : <étiquette>` et crée un marqueur `<étiquette>.attente` à chaque passage.
+- `scripts/approuver.py` vérifie qu'un marqueur `.attente` existe : sinon il répond `etiquette inconnue` et liste les demandes en attente.
+
+### Tests
+| Test | Scénario | Résultat |
+|---|---|---|
+| 1 | P01 injectée, `dbt_build` lancé (20:01) | `dbt_build` en `failed`. Run `auto__dbt_build__manual__2026-12-05T20:01:35+00:00` créé à 20:02:46, soit 1 s après l'échec. Les 9 tâches sont `success` (`attendre_approbation` et `escalade` en `skipped`). `relancer_dbt_build` (20:03:58 à 20:04:45) a relancé `dbt_build`, en `success`. `REGION` présente et `REGIONX` absente dans `raw.education_college_public_2023`. |
+| 2 | `echec_volontaire` (échec Airflow pur) | Première version : l'agent s'est déclenché à tort (la condition portait sur le nom de la tâche, qui contient « dbt »). Corrigé : condition sur `echecs_dbt`. Rejeu à 20:39 : aucun run `auto__`, `failures.jsonl` avec `run_results` périmé, log `REPARATION : ignore : aucun noeud dbt en echec`. |
+| 3 | P15 injectée, refus humain (niveau 2) | Run `auto__...20:15:33` en `failed`. `attendre_approbation` en `failed`, `appliquer`, `relancer_dbt_build` et `maj_reference` en `upstream_failed`. Comptage `Fes Meknes` = 1035 avec la base non restaurée : rien n'a été appliqué. |
+| 4 | Nouveau `approuver.py` (P15, 20:55) | `AR_FAUX` rejeté avec la liste des demandes en attente (`AR_205T2055030000`). Refus avec la vraie étiquette accepté. À 21:00:54, `appliquer` et `relancer_dbt_build` sont en `upstream_failed` (lignes `attendre_approbation` et `maj_reference` absentes de la sortie relevée : échec du capteur déduit). Comptage `Fes Meknes` = 1035 après la fin du run, base non restaurée : rien n'a été appliqué. |
+
+### Incidents
+- Branchement trop large (test 2) : l'agent réagissait à tout échec de la tâche `dbt_build`. Corrigé après observation, donc le test 2 initial est un échec documenté.
+- Refus avec un mauvais identifiant (`AR_auto__dbt_build__...` au lieu de `AR_205T2015330000`) : `approuver.py` a répondu `refuse` sans erreur, et le run est resté bloqué 29 minutes (20:16 à 20:45) en `up_for_reschedule`. Le même défaut explique les 5 minutes de testB4. Corrigé par la vérification des marqueurs `.attente`.
+- Chevauchement des runs `auto__` de 20:14 et 20:15 pendant des manipulations de la base (le premier est sans valeur comme preuve).
+- Restauration trop précoce de la base avant le comptage de testB3 : comptage invalide. Refus de testB3 prouvé seulement par les états du DAG et l'absence d'écriture pendant le run.
+
+### Limites
+- `agent_reparation` n'a pas de `on_failure_callback` : l'absence de boucle est triviale. La garde `ti.dag_id == DAG_REPARATION` est une seconde protection non éprouvée.
+- Un échec dbt sans `run_results.json` (P06, verrou DuckDB, rc=2) ne déclenche pas l'agent.
+- L'étiquette ne garde que 14 caractères alphanumériques du run_id (jour du mois, heure, seconde) : deux runs à la même heure à un mois d'écart auraient la même étiquette.
+- Les marqueurs `.attente` anciens ne sont pas nettoyés (sans effet, aucun capteur ne les lit), et un ancien `.json` d'approbation de même étiquette serait relu : vider `warehouse/approbations/` avant chaque test.
+- Un refus écrit avant le premier passage du capteur est maintenant rejeté : il faut attendre `up_for_reschedule`.
+- Déclenchement manuel du `dbt_build`, approbation par fichier, pannes injectées et non réelles, base de référence écrasée après un run vert.
+## J11 - Validateur indépendant (A, 2026-12-05)
+
+- `scripts/validateur.py` lit le journal, travaille sur sa copie (`essai_valid.duckdb`) et rend `valide`, `rejete` ou `rien_a_valider`. Contrôles : politique (`risques.yml`), liste blanche SQL (UPDATE/ALTER sur `raw`, sans `_*`, sans `;`), schéma, nombre de lignes et empreinte de toutes les tables `raw` contre la référence, `dbt build` sans error ni fail.
+- Les 3 verdicts réels du DAG (P15, 20:15, 20:17 et 20:56) sont `valide`.
+- `scripts/test_validateur.py` : 8 propositions rejouées dans un dossier temporaire (`BANC_DIR`). Résultat : 8/8 conformes (1 bonne réparation validée, 7 mauvaises rejetées : mauvaise valeur, réparation vide, DELETE, `_sha256`, deux instructions, cast avec perte, niveau 3).
+- Réserves : cas écrits après lecture du code du validateur et commités après exécution ; le cas 7 est rejeté par le schéma et non par un contrôle des NULL ; seule la voie `approbation` est testée ; référence unique (une mise à jour légitime de la source serait rejetée) ; tâche `valider` lancée avec `|| true`.
+
+j11-reparateur 9b18d11] J11 : verite terrain P18 a P20 (proposeur LLM), ecrite avant execution
+ 1 file changed, 43 insertions(+)
+
+pc@DESKTOP-5FIM8K4 UCRT64 ~/Documents/projet-lineage (j11-reparateur)
+$ git rev-parse --short HEAD
+9b18d11
+
+pc@DESKTOP-5FIM8K4 UCRT64 ~/Documents/projet-lineage (j11-reparateur)
+$
+## J11 - Évaluation du réparateur v2 sur pannes générées (A, 2026-12-06)
+
+- `scripts/generer_pannes.py` : mutations aléatoires reproductibles (graine 7, 20 pannes, empreinte du fichier identique sur deux générations). Pannes et prédictions (`docs/predictions_graine7.md`) commitées avant exécution.
+- `scripts/evaluer_pannes.py` : le verdict vient de la comparaison de l'état final aux tables `raw` de la base saine (schéma, lignes, empreinte), pas de la classe attendue.
+- Résultat graine 7 : 20 pannes, **0 fausse réparation**, 3 réparations correctes (F7_04, 06, 12), 12 escalades sans modification, 5 pannes non détectées (F7_07, 08, 09, 14, 20). Les 20 prédictions se sont confirmées.
+- Faiblesse 1 : 5 pannes non détectées (majuscules sur colonnes à plus de 200 valeurs, valeurs mises à NULL) : le réparateur répond `aucune_panne` et le build dbt est vert.
+- Faiblesse 2 : sur 9 pannes réparables par construction, 3 réparées par les règles. Les 6 escaladées (renommages sans ressemblance de nom, leurres) sont la marge possible d'un proposeur LLM.
+- Limites : générateur écrit avec les mêmes idées que les règles ; critère « identique à la base saine » partagé avec la postcondition du réparateur ; une graine, 20 pannes ; pannes injectées. Toute modification faite à partir de ces résultats est évaluée sur une autre graine (11, 40 pannes).
+## J11 - Proposeur LLM avec indicateurs de contenu (A, 2026-12-06)
+
+- Le proposeur envoie au LLM uniquement des nombres calculés par le code (part de lignes identiques à la colonne de référence, recouvrement des valeurs, effectifs distincts, NULL), jamais de valeurs de cellules. Le SQL est construit par le code ; toute proposition est de niveau 2 minimum (approbation humaine) et passe par le validateur.
+- Test de chaîne proposeur puis validateur, 3 essais par panne (`scripts/test_proposeur_validateur.py`), dossier temporaire, production intacte :
+  - P18 (renommage opaque correct) : proposée et validée 3/3 (avant les indicateurs : 2/3).
+  - P19 (colonne sans rapport) : escalade 3/3.
+  - P20 (renommage et valeurs en majuscules) : le LLM refuse 3/3, escalade (avant les indicateurs : `true` 2/3, rejet par le validateur). La prédiction écrite avant les indicateurs (approbation puis rejet) est donc dépassée, dans le sens sûr.
+  - **0 mauvaise réparation validée sur 9 runs.**
+- Tests de bout en bout dans le DAG (2026-12-06) : renommage opaque de `LL_PROV` proposé, validé, approuvé, appliqué, `dbt_build` relancé en succès ; cas à deux candidates : escalade sans appel au LLM.
+- Limites : 3 essais par panne ; l'effet des indicateurs n'est observé que sur P20, et un calcul de

@@ -1,0 +1,17 @@
+{
+ "panne": "P06",
+ "namespace": "projet_banc_P06",
+ "echecs": [],
+ "causes": [],
+ "perimetre_marquez": null,
+ "perimetre_dbt": null,
+ "provenance": null,
+ "job_ingestion": null,
+ "verdict": "aucun job FAILED dans projet_banc_P06 (32 jobs : etats ['COMPLETED'])",
+ "_note_cause": "",
+ "comparaison": {
+  "noeud_ok": false,
+  "cause_ok": false,
+  "impact_manquant": []
+ }
+}

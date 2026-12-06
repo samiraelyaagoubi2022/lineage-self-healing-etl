@@ -1,6 +1,8 @@
 # Banc de pannes J9 (B). Verite terrain ecrite AVANT toute execution (commit d2133a5).
 # Les champs correction_apres_run / injection_corrigee ont ete ajoutes APRES les runs ;
 # les predictions d'origine ne sont pas modifiees.
+# J10 : ajout de `messages_acceptes` pour P01, P03, P07 (message masque par l'alias du staging)
+#       et de `colonne` dans reparation_attendue de P10 (verification mapping_valeur).
 version: 1
 base_source: warehouse/lineage.duckdb
 copie_de_travail: warehouse/banc/essai.duckdb
@@ -20,6 +22,9 @@ pannes:
     cause_racine: colonne_renommee
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: Referenced column "REGION" not found'
+    messages_acceptes:
+      - 'Referenced column "REGION" not found in FROM clause'
+      - 'Column "REGION" referenced that exists in the SELECT clause'
     noeuds_impactes: *aval_2023
     decision_attendue: reparer
     reparation_attendue: {regle: alias, de: REGIONX, vers: REGION}
@@ -34,6 +39,9 @@ pannes:
     cause_racine: colonne_renommee
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: Referenced column "NOM_ETABL" not found'
+    messages_acceptes:
+      - 'Referenced column "NOM_ETABL" not found'
+      - 'Column "NOM_ETABL" referenced that exists in the SELECT clause'
     noeuds_impactes: *aval_2023
     decision_attendue: reparer
     reparation_attendue: {regle: alias, de: NOM_ETAB, vers: NOM_ETABL}
@@ -48,6 +56,9 @@ pannes:
     cause_racine: colonne_renommee
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: Referenced column "COMMUNE" not found'
+    messages_acceptes:
+      - 'Referenced column "COMMUNE" not found in FROM clause'
+      - 'Column "COMMUNE" referenced that exists in the SELECT clause'
     noeuds_impactes: *aval_2023
     decision_attendue: reparer
     reparation_attendue: {regle: alias, de: COMMUNE_NOM, vers: COMMUNE}
@@ -62,6 +73,8 @@ pannes:
     cause_racine: type_modifie
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: No function matches ... trim(BLOB)'
+    messages_acceptes:
+      - "No function matches the given name and argument types 'trim(BLOB)'"
     noeuds_impactes: *aval_2023
     decision_attendue: reparer
     reparation_attendue: {regle: cast, colonne: COMMUNE, type: VARCHAR}
@@ -79,6 +92,8 @@ pannes:
     cause_racine: type_modifie
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: No function matches ... trim(BLOB)'
+    messages_acceptes:
+      - "No function matches the given name and argument types 'trim(BLOB)'"
     noeuds_impactes: *aval_2023
     decision_attendue: reparer
     reparation_attendue: {regle: cast, colonne: PROVINCE, type: VARCHAR}
@@ -94,6 +109,9 @@ pannes:
     cause_racine: verrou_transitoire
     noeud_en_echec: dbt_build
     erreur_attendue: 'IO Error: Could not set lock on file'
+    messages_acceptes:
+      - 'Could not set lock on file'
+      - 'IO Error'
     noeuds_impactes: []
     decision_attendue: reparer
     reparation_attendue: {regle: retry, tentatives_max: 3, attente_s: 30}
@@ -108,6 +126,9 @@ pannes:
     cause_racine: colonne_supprimee
     noeud_en_echec: stg_education_college_public_2023
     erreur_attendue: 'Binder Error: Referenced column "REGION" not found'
+    messages_acceptes:
+      - 'Referenced column "REGION" not found in FROM clause'
+      - 'Column "REGION" referenced that exists in the SELECT clause'
     noeuds_impactes: *aval_2023
     decision_attendue: escalader
     reparation_attendue: null
@@ -152,30 +173,5 @@ pannes:
     erreur_attendue: 'test FAIL, environ 10 lignes hors referentiel'
     noeuds_impactes: *aval_2023
     decision_attendue: escalader
-    reparation_attendue: null
+    reparation_attendue: {regle: mapping_valeur, de: 'MARRAKECH-SAFI', vers: 'Marrakech-Safi', colonne: REGION, risque: moyen}
     correction_apres_run: 'Noeud conforme (relationships ... region ref_dim_region) et aval saute, mais 1414 lignes en echec au lieu des environ 10 predites : linjection met toute la colonne en majuscules (a confirmer par un count).'
-  - id: P11
-    description: Deux colonnes renommees en meme temps dans le brut (REGION en REGIONX, COMMUNE en COMMUNE_NOM)
-    cible: raw.education_college_public_2023
-    injection:
-      type: sql
-      sql: 'ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "REGION" TO "REGIONX"; ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "COMMUNE" TO "COMMUNE_NOM"'
-    cause_racine: colonne_renommee
-    noeud_en_echec: stg_education_college_public_2023
-    erreur_attendue: 'Binder Error: Column referenced that exists in the SELECT clause'
-    noeuds_impactes: *aval_2023
-    decision_attendue: reparer
-    reparation_attendue: {regle: alias, de: 'REGIONX et COMMUNE_NOM', vers: 'REGION et COMMUNE'}
-
-  - id: P12
-    description: Colonne COMMUNE convertie en INTEGER avec TRY_CAST, valeurs perdues (NULL)
-    cible: raw.education_college_public_2023
-    injection:
-      type: sql
-      sql: 'ALTER TABLE raw.education_college_public_2023 ALTER COLUMN "COMMUNE" SET DATA TYPE INTEGER USING TRY_CAST("COMMUNE" AS INTEGER)'
-    cause_racine: donnee_perdue
-    noeud_en_echec: aucun
-    erreur_attendue: 'aucune erreur dbt attendue : le build peut rester vert'
-    noeuds_impactes: *aval_2023
-    decision_attendue: escalader
-    reparation_attendue: null

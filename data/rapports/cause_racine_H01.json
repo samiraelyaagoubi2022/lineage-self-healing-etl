@@ -1,0 +1,100 @@
+{
+ "panne": "H01",
+ "namespace": "projet_banc_H01",
+ "echecs": [
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_empreinte_staging_egale_provenance",
+   "noeud": "assert_empreinte_staging_egale_provenance",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.dim_etablissement_education.build.test",
+   "noeud": "dim_etablissement_education",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_ecart_versions_plausible",
+   "noeud": "assert_ecart_versions_plausible",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.marts.lineage_etl.comparaison_versions_par_region.build.test",
+   "noeud": "comparaison_versions_par_region",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_prive_2026.build.test",
+   "noeud": "stg_education_prive_2026",
+   "type": "test",
+   "erreur": "Runtime Error in model stg_education_prive_2026 (models/staging/stg_education_prive_2026.sql)\n  Binder Error: Referenced column \"LL_COM\" not found in FROM clause!\n  Candidate bindings: \"LL_COM_X\", \"LL_PROV_X\", \"LL_REG\", \"NOM_ETABL\", \"NOM_ETABA\"\n  \n  LINE 7:     trim(\"LL_COM\")   as commune,\n         ",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_staging_conserve_les_lignes",
+   "noeud": "assert_staging_conserve_les_lignes",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.test.lineage_etl.assert_pas_de_doublon_etablissement",
+   "noeud": "assert_pas_de_doublon_etablissement",
+   "type": "test_singulier",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.raw.source.lineage_etl.raw._provenance.build.test",
+   "noeud": "_provenance",
+   "type": "test",
+   "erreur": "",
+   "racine": false
+  },
+  {
+   "job": "dbt-run-lineage_etl.essai.staging.lineage_etl.stg_education_prive_2026.build.run",
+   "noeud": "stg_education_prive_2026",
+   "type": "run",
+   "erreur": "Runtime Error in model stg_education_prive_2026 (models/staging/stg_education_prive_2026.sql)\n  Binder Error: Referenced column \"LL_COM\" not found in FROM clause!\n  Candidate bindings: \"LL_COM_X\", \"LL_PROV_X\", \"LL_REG\", \"NOM_ETABL\", \"NOM_ETABA\"\n  \n  LINE 7:     trim(\"LL_COM\")   as commune,\n         ",
+   "racine": true
+  }
+ ],
+ "causes": [
+  "education_prive_2026"
+ ],
+ "perimetre_marquez": [
+  "comparaison_versions_par_region",
+  "dim_etablissement_education",
+  "stg_education_prive_2026"
+ ],
+ "perimetre_dbt": [
+  "comparaison_versions_par_region",
+  "dim_etablissement_education",
+  "stg_education_prive_2026"
+ ],
+ "provenance": [
+  "https://data.gov.ma/data/fr/dataset/63ae019b-1e5c-409a-b53f-0ccac9ddc223/resource/1efc3be5-046e-438a-a6d0-9d9bac2dd492/download/etablissement_prives_juillet-2026.xlsx",
+  "1f535cb1daa810df40532819123b0ae93d994bcb104e7b8959b2113ba2f29b8d",
+  "2026-11-27 00:00:04",
+  "manual__2026-11-26T23:53:17+00:00",
+  "MENPS",
+  "Open Data Commons Open Database License (ODbL)"
+ ],
+ "job_ingestion": [
+  "ingestion_data_gov_ma.charger_fichier.education_prive_2026"
+ ],
+ "verdict": "cause unique : raw.education_prive_2026",
+ "_note_cause": "deduit du graphe Marquez",
+ "comparaison": {
+  "noeud_ok": true,
+  "cause_ok": true,
+  "impact_manquant": []
+ }
+}
