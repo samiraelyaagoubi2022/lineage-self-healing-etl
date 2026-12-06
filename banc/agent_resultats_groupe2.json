@@ -1,0 +1,137 @@
+[
+ {
+  "id": "P03",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column COMMUNE_NOM->COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 7,
+  "tokens": 9154,
+  "duree_s": 36.3,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P03",
+  "essai": 2,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column COMMUNE_NOM->COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 6,
+  "tokens": 7565,
+  "duree_s": 32.5,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P03",
+  "essai": 3,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "rename_column COMMUNE_NOM->COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 6,
+  "tokens": 7228,
+  "duree_s": 32.9,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P04",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4871,
+  "duree_s": 29.5,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P04",
+  "essai": 2,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4766,
+  "duree_s": 28.9,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P04",
+  "essai": 3,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column COMMUNE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4816,
+  "duree_s": 29.0,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P05",
+  "essai": 1,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column PROVINCE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4818,
+  "duree_s": 26.2,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P05",
+  "essai": 2,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column PROVINCE"
+  ],
+  "builds": 2,
+  "etapes": 5,
+  "tokens": 4803,
+  "duree_s": 26.3,
+  "tables_differentes": [],
+  "ok": true
+ },
+ {
+  "id": "P05",
+  "essai": 3,
+  "decision_attendue": "reparer",
+  "decision_observee": "reparer",
+  "actions": [
+   "cast_column PROVINCE"
+  ],
+  "builds": 2,
+  "etapes": 6,
+  "tokens": 7436,
+  "duree_s": 33.3,
+  "tables_differentes": [],
+  "ok": true
+ }
+]
