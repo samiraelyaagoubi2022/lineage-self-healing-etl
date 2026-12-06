@@ -1,7 +1,9 @@
 """DAG d'urgence : diagnostic -> validation -> porte de risque -> application -> relance.
-Declenchement manuel pour l'instant (le branchement depuis notifier_echec vient apres).
-Les niveaux viennent de risques.yml via le reparateur et le validateur, jamais d'un LLM.
+Declenche automatiquement par notifier_echec (dags/lineage_utils/echecs.py) apres un echec dbt
+(noeuds dbt en echec), ou manuellement. Les niveaux viennent de risques.yml via le reparateur
+et le validateur, jamais d'un LLM.
 """
+import hashlib
 import json
 import os
 import re
@@ -13,13 +15,14 @@ from airflow.decorators import dag
 from airflow.exceptions import AirflowFailException
 from airflow.operators.bash import BashOperator
 from airflow.operators.python import BranchPythonOperator, PythonOperator
-from airflow.sensors.python import PythonSensor
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
+from airflow.sensors.python import PythonSensor
 
 W = "/opt/airflow/warehouse"
 LIVE, REF = f"{W}/lineage.duckdb", f"{W}/reference.duckdb"
 ESSAI, VALID = f"{W}/banc/essai.duckdb", f"{W}/banc/essai_valid.duckdb"
 ETAT = f"{W}/banc/etat_essai.json"
+LIVE_AVANT = f"{W}/banc/live_avant.json"
 JOURNAL, VALIDATIONS = f"{W}/banc/reparations.jsonl", f"{W}/banc/validations.jsonl"
 APPROBATIONS = f"{W}/approbations"
 ENV = {"REF_DUCKDB": REF}
@@ -27,6 +30,14 @@ ENV = {"REF_DUCKDB": REF}
 
 def etiquette(run_id):
     return "AR_" + re.sub(r"[^A-Za-z0-9]", "", run_id)[-14:]
+
+
+def empreinte(chemin):
+    h = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloc)
+    return h.hexdigest()
 
 
 def derniere(chemin, label):
@@ -40,12 +51,20 @@ def preparer(run_id, **_):
     if not os.path.exists(REF):
         raise AirflowFailException(f"{REF} absent : pas de reference saine")
     os.makedirs(os.path.dirname(ESSAI), exist_ok=True)
+    os.makedirs(APPROBATIONS, exist_ok=True)
     for f in (ESSAI, ESSAI + ".wal"):
         if os.path.exists(f):
             os.remove(f)
     shutil.copyfile(LIVE, ESSAI)
-    json.dump({"panne": etiquette(run_id)}, open(ETAT, "w", encoding="utf-8"))
-    print("etiquette :", etiquette(run_id))
+    label = etiquette(run_id)
+    # une ancienne decision de meme etiquette ne doit jamais etre relue
+    for ext in (".json", ".attente"):
+        ancien = f"{APPROBATIONS}/{label}{ext}"
+        if os.path.exists(ancien):
+            os.remove(ancien)
+    json.dump({"panne": label, "sha256": empreinte(ESSAI)}, open(LIVE_AVANT, "w", encoding="utf-8"))
+    json.dump({"panne": label}, open(ETAT, "w", encoding="utf-8"))
+    print("etiquette :", label)
 
 
 def decider(run_id, **_):
@@ -62,11 +81,11 @@ def decider(run_id, **_):
 
 
 def approuve(run_id, **_):
-    import os
+    label = etiquette(run_id)
     os.makedirs(APPROBATIONS, exist_ok=True)
-    print("En attente d'approbation :", etiquette(run_id))
-    open(f"{APPROBATIONS}/{etiquette(run_id)}.attente", "w").close()
-    f = f"{APPROBATIONS}/{etiquette(run_id)}.json"
+    print(f"En attente d'approbation : {label}")
+    open(f"{APPROBATIONS}/{label}.attente", "w").write(datetime.utcnow().isoformat())
+    f = f"{APPROBATIONS}/{label}.json"
     if not os.path.exists(f):
         return False
     if not json.load(open(f))["approuve"]:
@@ -74,14 +93,24 @@ def approuve(run_id, **_):
     return True
 
 
-def appliquer(**_):
-    """Promeut la copie VALIDEE (schema, empreinte et dbt build verifies) vers la base de production."""
+def appliquer(run_id, **_):
+    """Promeut la copie VALIDEE, seulement si la production n'a pas change depuis le diagnostic."""
     if not os.path.exists(VALID):
         raise AirflowFailException("copie validee absente")
+    if not os.path.exists(LIVE_AVANT):
+        raise AirflowFailException("empreinte de depart absente : rien applique")
+    avant = json.load(open(LIVE_AVANT, encoding="utf-8"))
+    if avant.get("panne") != etiquette(run_id):
+        raise AirflowFailException("empreinte de depart d'un autre run : rien applique")
+    if avant.get("sha256") != empreinte(LIVE):
+        raise AirflowFailException("lineage.duckdb a change depuis le diagnostic : rien applique")
+    shutil.copyfile(LIVE, LIVE + ".avant_reparation")
     tmp = LIVE + ".nouveau"
     shutil.copyfile(VALID, tmp)
+    if os.path.exists(LIVE + ".wal"):
+        os.remove(LIVE + ".wal")
     os.replace(tmp, LIVE)
-    print("lineage.duckdb remplacee par la copie validee")
+    print("lineage.duckdb remplacee par la copie validee ; ancienne version : lineage.duckdb.avant_reparation")
 
 
 def maj_reference(**_):
