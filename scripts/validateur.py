@@ -92,7 +92,7 @@ def main():
         shutil.copyfile(ESSAI, VALID)
         if dec == "approbation":
             sqls = e.get("sqls") or []
-            c("proposition presente", bool(sqls), "champ sqls absent : rejouer la panne")
+            c("proposition presente", bool(sqls), "" if sqls else "champ sqls absent : rejouer la panne")
             c("sql autorise (UPDATE/ALTER raw seulement)", all(sql_autorise(s) for s in sqls),
               "; ".join(s for s in sqls if not sql_autorise(s))[:200])
             if all(x["ok"] for x in controles):
