@@ -686,3 +686,21 @@ Dix événements `FAIL` au total. Un seul job a un dernier run `FAILED` : `job_t
 - Les 3 verdicts réels du DAG (P15, 20:15, 20:17 et 20:56) sont `valide`.
 - `scripts/test_validateur.py` : 8 propositions rejouées dans un dossier temporaire (`BANC_DIR`). Résultat : 8/8 conformes (1 bonne réparation validée, 7 mauvaises rejetées : mauvaise valeur, réparation vide, DELETE, `_sha256`, deux instructions, cast avec perte, niveau 3).
 - Réserves : cas écrits après lecture du code du validateur et commités après exécution ; le cas 7 est rejeté par le schéma et non par un contrôle des NULL ; seule la voie `approbation` est testée ; référence unique (une mise à jour légitime de la source serait rejetée) ; tâche `valider` lancée avec `|| true`.
+
+j11-reparateur 9b18d11] J11 : verite terrain P18 a P20 (proposeur LLM), ecrite avant execution
+ 1 file changed, 43 insertions(+)
+
+pc@DESKTOP-5FIM8K4 UCRT64 ~/Documents/projet-lineage (j11-reparateur)
+$ git rev-parse --short HEAD
+9b18d11
+
+pc@DESKTOP-5FIM8K4 UCRT64 ~/Documents/projet-lineage (j11-reparateur)
+$
+## J11 - Évaluation du réparateur v2 sur pannes générées (A, 2026-12-06)
+
+- `scripts/generer_pannes.py` : mutations aléatoires reproductibles (graine 7, 20 pannes, empreinte du fichier identique sur deux générations). Pannes et prédictions (`docs/predictions_graine7.md`) commitées avant exécution.
+- `scripts/evaluer_pannes.py` : le verdict vient de la comparaison de l'état final aux tables `raw` de la base saine (schéma, lignes, empreinte), pas de la classe attendue.
+- Résultat graine 7 : 20 pannes, **0 fausse réparation**, 3 réparations correctes (F7_04, 06, 12), 12 escalades sans modification, 5 pannes non détectées (F7_07, 08, 09, 14, 20). Les 20 prédictions se sont confirmées.
+- Faiblesse 1 : 5 pannes non détectées (majuscules sur colonnes à plus de 200 valeurs, valeurs mises à NULL) : le réparateur répond `aucune_panne` et le build dbt est vert.
+- Faiblesse 2 : sur 9 pannes réparables par construction, 3 réparées par les règles. Les 6 escaladées (renommages sans ressemblance de nom, leurres) sont la marge possible d'un proposeur LLM.
+- Limites : générateur écrit avec les mêmes idées que les règles ; critère « identique à la base saine » partagé avec la postcondition du réparateur ; une graine, 20 pannes ; pannes injectées. Toute modification faite à partir de ces résultats est évaluée sur une autre graine (11, 40 pannes).
