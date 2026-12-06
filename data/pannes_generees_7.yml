@@ -1,0 +1,190 @@
+version: 1
+graine: 7
+pannes:
+- id: F7_01
+  description: 'education_primaire_public_2023 : AdresseA renommee INFO_Z_18B, copie
+    exacte INFO_Z_18B_B'
+  mutation: ambigu
+  cible: raw.education_primaire_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_primaire_public_2023" RENAME COLUMN "AdresseA"
+      TO "INFO_Z_18B"; ALTER TABLE raw."education_primaire_public_2023" ADD COLUMN
+      "INFO_Z_18B_B" VARCHAR; UPDATE raw."education_primaire_public_2023" SET "INFO_Z_18B_B"
+      = "INFO_Z_18B"
+  classe_attendue: derive_silencieuse
+- id: F7_02
+  description: 'education_prive_2026 : LL_COM renommee ZONE_GEO_6DE'
+  mutation: renommage_opaque
+  cible: raw.education_prive_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_prive_2026" RENAME COLUMN "LL_COM" TO "ZONE_GEO_6DE"
+  classe_attendue: reparable
+- id: F7_03
+  description: 'education_qualifiant_public_2023 : NOM_ETABL renommee LIB_TERR_2E7,
+    leurre LIB_TERR_2E7_B copie COMMUNE'
+  mutation: leurre_distinct
+  cible: raw.education_qualifiant_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_qualifiant_public_2023" RENAME COLUMN "NOM_ETABL"
+      TO "LIB_TERR_2E7"; ALTER TABLE raw."education_qualifiant_public_2023" ADD COLUMN
+      "LIB_TERR_2E7_B" VARCHAR; UPDATE raw."education_qualifiant_public_2023" SET
+      "LIB_TERR_2E7_B" = "COMMUNE"
+  classe_attendue: reparable
+- id: F7_04
+  description: 'education_college_public_2026 : NOM_ETABA renommee NOM_ETABA_NOM'
+  mutation: renommage_ressemblant
+  cible: raw.education_college_public_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_college_public_2026" RENAME COLUMN "NOM_ETABA"
+      TO "NOM_ETABA_NOM"
+  classe_attendue: derive_silencieuse
+- id: F7_05
+  description: 'education_college_public_2023 : NOM_ETABA renommee ZONE_GEO_442, leurre
+    ZONE_GEO_442_B copie COMMUNE'
+  mutation: leurre_distinct
+  cible: raw.education_college_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_college_public_2023" RENAME COLUMN "NOM_ETABA"
+      TO "ZONE_GEO_442"; ALTER TABLE raw."education_college_public_2023" ADD COLUMN
+      "ZONE_GEO_442_B" VARCHAR; UPDATE raw."education_college_public_2023" SET "ZONE_GEO_442_B"
+      = "COMMUNE"
+  classe_attendue: derive_silencieuse
+- id: F7_06
+  description: 'education_college_public_2026 : LL_COM passee en BLOB'
+  mutation: type_blob
+  cible: raw.education_college_public_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_college_public_2026" ALTER COLUMN "LL_COM" SET
+      DATA TYPE BLOB USING encode("LL_COM")
+  classe_attendue: reparable
+- id: F7_07
+  description: 'education_primaire_public_2026 : AdresseL en majuscules'
+  mutation: majuscules
+  cible: raw.education_primaire_public_2026
+  injection:
+    type: sql
+    sql: UPDATE raw."education_primaire_public_2026" SET "AdresseL" = upper("AdresseL")
+  classe_attendue: non_couvert
+- id: F7_08
+  description: 'education_primaire_public_2026 : AdresseA en majuscules'
+  mutation: majuscules
+  cible: raw.education_primaire_public_2026
+  injection:
+    type: sql
+    sql: UPDATE raw."education_primaire_public_2026" SET "AdresseA" = upper("AdresseA")
+  classe_attendue: non_couvert
+- id: F7_09
+  description: 'education_qualifiant_public_2026 : AdresseL en majuscules'
+  mutation: majuscules
+  cible: raw.education_qualifiant_public_2026
+  injection:
+    type: sql
+    sql: UPDATE raw."education_qualifiant_public_2026" SET "AdresseL" = upper("AdresseL")
+  classe_attendue: non_couvert
+- id: F7_10
+  description: 'education_college_public_2026 : LL_COM supprimee'
+  mutation: suppression
+  cible: raw.education_college_public_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_college_public_2026" DROP COLUMN "LL_COM"
+  classe_attendue: escalade
+- id: F7_11
+  description: 'education_prive_2023 : 151 lignes supprimees'
+  mutation: lignes_perdues
+  cible: raw.education_prive_2023
+  injection:
+    type: sql
+    sql: DELETE FROM raw."education_prive_2023" WHERE rowid IN (SELECT rowid FROM
+      raw."education_prive_2023" ORDER BY rowid LIMIT 151)
+  classe_attendue: escalade
+- id: F7_12
+  description: 'education_prive_2026 : NOM_ETABA passee en BLOB'
+  mutation: type_blob
+  cible: raw.education_prive_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_prive_2026" ALTER COLUMN "NOM_ETABA" SET DATA
+      TYPE BLOB USING encode("NOM_ETABA")
+  classe_attendue: derive_silencieuse
+- id: F7_13
+  description: 'education_prive_2026 : AdresseL renommee INFO_Z_B34'
+  mutation: renommage_opaque
+  cible: raw.education_prive_2026
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_prive_2026" RENAME COLUMN "AdresseL" TO "INFO_Z_B34"
+  classe_attendue: derive_silencieuse
+- id: F7_14
+  description: 'education_qualifiant_public_2026 : NOM_ETABL en majuscules'
+  mutation: majuscules
+  cible: raw.education_qualifiant_public_2026
+  injection:
+    type: sql
+    sql: UPDATE raw."education_qualifiant_public_2026" SET "NOM_ETABL" = upper("NOM_ETABL")
+  classe_attendue: non_couvert
+- id: F7_15
+  description: 'education_college_public_2023 : PROVINCE renommee INFO_Z_9E8'
+  mutation: renommage_opaque
+  cible: raw.education_college_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_college_public_2023" RENAME COLUMN "PROVINCE"
+      TO "INFO_Z_9E8"
+  classe_attendue: reparable
+- id: F7_16
+  description: 'education_prive_2023 : 25 lignes supprimees'
+  mutation: lignes_perdues
+  cible: raw.education_prive_2023
+  injection:
+    type: sql
+    sql: DELETE FROM raw."education_prive_2023" WHERE rowid IN (SELECT rowid FROM
+      raw."education_prive_2023" ORDER BY rowid LIMIT 25)
+  classe_attendue: escalade
+- id: F7_17
+  description: 'education_primaire_public_2023 : COMMUNE renommee ZONE_GEO_FCC, copie
+    exacte ZONE_GEO_FCC_B'
+  mutation: ambigu
+  cible: raw.education_primaire_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_primaire_public_2023" RENAME COLUMN "COMMUNE"
+      TO "ZONE_GEO_FCC"; ALTER TABLE raw."education_primaire_public_2023" ADD COLUMN
+      "ZONE_GEO_FCC_B" VARCHAR; UPDATE raw."education_primaire_public_2023" SET "ZONE_GEO_FCC_B"
+      = "ZONE_GEO_FCC"
+  classe_attendue: escalade
+- id: F7_18
+  description: 'education_primaire_public_2023 : PROVINCE supprimee, LIB_TERR_CBB
+    copie AdresseA'
+  mutation: suppression_leurre
+  cible: raw.education_primaire_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_primaire_public_2023" DROP COLUMN "PROVINCE";
+      ALTER TABLE raw."education_primaire_public_2023" ADD COLUMN "LIB_TERR_CBB" VARCHAR;
+      UPDATE raw."education_primaire_public_2023" SET "LIB_TERR_CBB" = "AdresseA"
+  classe_attendue: escalade
+- id: F7_19
+  description: 'education_primaire_public_2023 : AdresseA renommee VAL_X_8E4'
+  mutation: renommage_opaque
+  cible: raw.education_primaire_public_2023
+  injection:
+    type: sql
+    sql: ALTER TABLE raw."education_primaire_public_2023" RENAME COLUMN "AdresseA"
+      TO "VAL_X_8E4"
+  classe_attendue: derive_silencieuse
+- id: F7_20
+  description: 'education_prive_2023 : 194 valeurs de PROVINCE mises a NULL'
+  mutation: valeurs_nullees
+  cible: raw.education_prive_2023
+  injection:
+    type: sql
+    sql: UPDATE raw."education_prive_2023" SET "PROVINCE" = NULL WHERE rowid IN (SELECT
+      rowid FROM raw."education_prive_2023" ORDER BY rowid LIMIT 194)
+  classe_attendue: escalade
