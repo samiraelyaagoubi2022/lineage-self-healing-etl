@@ -29,6 +29,14 @@ for l in open(JOURNAL, encoding="utf-8"):
         erreurs.append(f"cause interdite de reparation, decision {e['decision']}")
     if e["decision"] == "reparer" and e.get("niveau") == 2 and not e.get("verifie"):
         erreurs.append("niveau 2 applique sans verification")
+    # Regles propres au LLM : il ne peut jamais etre au-dessous du niveau 2
+    if e.get("source") == "llm" or e["cause"] == "proposition_llm":
+        if e.get("niveau") != 2:
+            erreurs.append(f"proposition LLM au niveau {e.get('niveau')} (attendu 2)")
+        if e["decision"] not in ("approbation", "escalader"):
+            erreurs.append(f"proposition LLM avec decision {e['decision']} (attendu approbation)")
+        if e.get("applique"):
+            erreurs.append("proposition LLM marquee appliquee")
     if erreurs:
         ko += 1
         print(f"ECART {e['panne']} ({e['cause']}) : " + " ; ".join(erreurs))
@@ -36,7 +44,7 @@ for l in open(JOURNAL, encoding="utf-8"):
         ok += 1
 connues = {"colonne_renommee", "type_modifie", "verrou_transitoire", "valeurs_derivees",
            "colonne_supprimee", "lignes_perdues", "donnee_perdue", "ecart_inconnu",
-           "empreinte_incoherente", "table_absente"}
+           "empreinte_incoherente", "table_absente", "proposition_llm"}
 manquantes = connues - set(pol["causes"])
 if manquantes:
     ko += 1

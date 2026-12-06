@@ -1,7 +1,7 @@
-"""DAG d'urgence : diagnostic -> validation -> porte de risque -> application -> relance.
+"""DAG d'urgence : diagnostic -> proposition LLM -> validation -> porte de risque -> application -> relance.
 Declenche automatiquement par notifier_echec (dags/lineage_utils/echecs.py) apres un echec dbt
-(noeuds dbt en echec), ou manuellement. Les niveaux viennent de risques.yml via le reparateur
-et le validateur, jamais d'un LLM.
+(noeuds dbt en echec), ou manuellement. Le LLM ne fait que proposer (niveau 2 minimum) ;
+la decision vient du validateur et de risques.yml, jamais du LLM.
 """
 import hashlib
 import json
@@ -24,8 +24,10 @@ ESSAI, VALID = f"{W}/banc/essai.duckdb", f"{W}/banc/essai_valid.duckdb"
 ETAT = f"{W}/banc/etat_essai.json"
 LIVE_AVANT = f"{W}/banc/live_avant.json"
 JOURNAL, VALIDATIONS = f"{W}/banc/reparations.jsonl", f"{W}/banc/validations.jsonl"
+TRACE_LLM = f"{W}/banc/proposeur_llm.jsonl"
 APPROBATIONS = f"{W}/approbations"
 ENV = {"REF_DUCKDB": REF}
+CAUSES_LLM = {"colonne_supprimee", "ecart_inconnu"}
 
 
 def etiquette(run_id):
@@ -65,6 +67,29 @@ def preparer(run_id, **_):
     json.dump({"panne": label, "sha256": empreinte(ESSAI)}, open(LIVE_AVANT, "w", encoding="utf-8"))
     json.dump({"panne": label}, open(ETAT, "w", encoding="utf-8"))
     print("etiquette :", label)
+
+
+def fusionner_llm(run_id, **_):
+    """Le LLM ne peut que transformer une escalade (renommage) en proposition de niveau 2. Jamais appliquer."""
+    label = etiquette(run_id)
+    p = derniere(TRACE_LLM, label)
+    if not os.path.exists(JOURNAL):
+        return
+    lignes = [json.loads(l) for l in open(JOURNAL, encoding="utf-8") if l.strip()]
+    e = next((x for x in reversed(lignes) if x.get("panne") == label), None)
+    if not e or e["decision"] != "escalader" or e.get("cause") not in CAUSES_LLM:
+        print("LLM ignore : decision", e and (e["decision"], e.get("cause")))
+        return
+    if not p or p.get("decision") != "approbation" or not p.get("sqls"):
+        print("LLM : aucune proposition exploitable", p and p.get("raison"))
+        return
+    e.update(decision="approbation", cause="proposition_llm", regle="alias_llm", applique=False,
+             verifie=None, niveau=2, nb_valeurs=None, sqls=p["sqls"], source="llm", modele=p.get("modele"),
+             details="proposition LLM (non appliquee) : " + " ; ".join(p["sqls"]))
+    with open(JOURNAL, "w", encoding="utf-8") as f:
+        for x in lignes:
+            f.write(json.dumps(e if x.get("panne") == label else x, ensure_ascii=False) + "\n")
+    print("proposition LLM fusionnee dans le journal :", p["sqls"])
 
 
 def decider(run_id, **_):
@@ -132,12 +157,15 @@ def escalade(run_id, **_):
 
 @dag(dag_id="agent_reparation", schedule=None, start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
      catchup=False, max_active_runs=1, is_paused_upon_creation=False, tags=["reparation"],
-     doc_md="Diagnostic sur copie, validation independante, porte de risque (risques.yml), "
-            "application sur lineage.duckdb, relance dbt_build.")
+     doc_md="Diagnostic sur copie, proposition LLM (niveau 2), validation independante, porte de risque "
+            "(risques.yml), application sur lineage.duckdb, relance dbt_build.")
 def agent_reparation():
     prep = PythonOperator(task_id="preparer", python_callable=preparer, pool="duckdb")
     diag = BashOperator(task_id="diagnostiquer", env=ENV, append_env=True, pool="duckdb",
                         bash_command="python /opt/airflow/scripts/reparateur.py")
+    llm = BashOperator(task_id="proposer_llm", env=ENV, append_env=True, pool="duckdb",
+                       bash_command="python /opt/airflow/scripts/proposeur_llm.py || true")
+    fus = PythonOperator(task_id="fusionner_llm", python_callable=fusionner_llm)
     valid = BashOperator(task_id="valider", env=ENV, append_env=True, pool="duckdb",
                          bash_command="python /opt/airflow/scripts/validateur.py || true")
     choix = BranchPythonOperator(task_id="decider", python_callable=decider)
@@ -151,7 +179,7 @@ def agent_reparation():
     ref = PythonOperator(task_id="maj_reference", python_callable=maj_reference, pool="duckdb")
     esc = PythonOperator(task_id="escalade", python_callable=escalade)
 
-    prep >> diag >> valid >> choix
+    prep >> diag >> llm >> fus >> valid >> choix
     choix >> [appl, attente, esc]
     attente >> appl
     appl >> rel >> ref
