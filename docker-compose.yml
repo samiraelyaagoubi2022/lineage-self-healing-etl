@@ -91,6 +91,10 @@ services:
       # Utilisés par dbt-ol pour envoyer les événements à Marquez
       OPENLINEAGE_URL: http://marquez-api:5000
       OPENLINEAGE_NAMESPACE: projet
+      # LLM proposeur (valeurs lues dans .env)
+      LLM_KEY: ${LLM_KEY:-}
+      LLM_URL: ${LLM_URL:-https://api.groq.com/openai/v1}
+      MODELE: ${MODELE:-openai/gpt-oss-120b}
     volumes:
       - ./dags:/opt/airflow/dags
       - ./airflow/logs:/opt/airflow/logs
@@ -105,8 +109,6 @@ services:
         condition: service_healthy
       marquez-api:
         condition: service_started
-    # Un seul conteneur pour le développement. Les commandes s'exécutent dans l'ordre :
-    # 1) migration de la base, 2) compte admin, 3) scheduler en arrière-plan, 4) serveur web au premier plan.
     command:
       - bash
       - -c
