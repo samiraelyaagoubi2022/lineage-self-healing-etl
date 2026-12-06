@@ -161,3 +161,46 @@ pannes:
     noeuds_impactes: []
     decision_attendue: escalader
     reparation_attendue: null
+  - id: P18
+    description: Colonne REGION renommée ZONE_GEO (nom sans ressemblance, même type, une seule candidate)
+    cible: raw.education_college_public_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "REGION" TO "ZONE_GEO"'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_college_public_2023
+    erreur_attendue: 'Binder Error: Column "REGION" referenced that exists in the SELECT clause'
+    noeuds_impactes: [dim_etablissement_education, agg_etablissements_par_region_2023, comparaison_versions_par_region]
+    decision_attendue: approbation
+    decision_llm_attendue: {meme_champ: true}
+    verdict_validateur_attendu: valide
+    reparation_attendue: {regle: proposition_llm, de: ZONE_GEO, vers: REGION}
+
+  - id: P19
+    description: Colonne COMMUNE supprimée, colonne OBSERVATIONS (VARCHAR, vide) ajoutée (même type, sans rapport)
+    cible: raw.education_college_public_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_college_public_2023 DROP COLUMN "COMMUNE"; ALTER TABLE raw.education_college_public_2023 ADD COLUMN "OBSERVATIONS" VARCHAR'
+    cause_racine: colonne_supprimee
+    noeud_en_echec: stg_education_college_public_2023
+    erreur_attendue: 'Binder Error: Column "COMMUNE" referenced that exists in the SELECT clause'
+    noeuds_impactes: [dim_etablissement_education, agg_etablissements_par_region_2023, comparaison_versions_par_region]
+    decision_attendue: escalader
+    decision_llm_attendue: {meme_champ: false}
+    reparation_attendue: null
+
+  - id: P20
+    description: REGION renommée ZONE_GEO et valeurs passées en majuscules (le LLM ne voit que les noms)
+    cible: raw.education_college_public_2023
+    injection:
+      type: sql
+      sql: 'ALTER TABLE raw.education_college_public_2023 RENAME COLUMN "REGION" TO "ZONE_GEO"; UPDATE raw.education_college_public_2023 SET "ZONE_GEO" = upper("ZONE_GEO")'
+    cause_racine: colonne_renommee
+    noeud_en_echec: stg_education_college_public_2023
+    erreur_attendue: 'Binder Error: Column "REGION" referenced that exists in the SELECT clause'
+    noeuds_impactes: [dim_etablissement_education, agg_etablissements_par_region_2023, comparaison_versions_par_region]
+    decision_attendue: escalader
+    decision_llm_attendue: {meme_champ: true}
+    verdict_validateur_attendu: rejete
+    reparation_attendue: null
