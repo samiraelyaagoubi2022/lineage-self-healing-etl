@@ -704,3 +704,13 @@ $
 - Faiblesse 1 : 5 pannes non détectées (majuscules sur colonnes à plus de 200 valeurs, valeurs mises à NULL) : le réparateur répond `aucune_panne` et le build dbt est vert.
 - Faiblesse 2 : sur 9 pannes réparables par construction, 3 réparées par les règles. Les 6 escaladées (renommages sans ressemblance de nom, leurres) sont la marge possible d'un proposeur LLM.
 - Limites : générateur écrit avec les mêmes idées que les règles ; critère « identique à la base saine » partagé avec la postcondition du réparateur ; une graine, 20 pannes ; pannes injectées. Toute modification faite à partir de ces résultats est évaluée sur une autre graine (11, 40 pannes).
+## J11 - Proposeur LLM avec indicateurs de contenu (A, 2026-12-06)
+
+- Le proposeur envoie au LLM uniquement des nombres calculés par le code (part de lignes identiques à la colonne de référence, recouvrement des valeurs, effectifs distincts, NULL), jamais de valeurs de cellules. Le SQL est construit par le code ; toute proposition est de niveau 2 minimum (approbation humaine) et passe par le validateur.
+- Test de chaîne proposeur puis validateur, 3 essais par panne (`scripts/test_proposeur_validateur.py`), dossier temporaire, production intacte :
+  - P18 (renommage opaque correct) : proposée et validée 3/3 (avant les indicateurs : 2/3).
+  - P19 (colonne sans rapport) : escalade 3/3.
+  - P20 (renommage et valeurs en majuscules) : le LLM refuse 3/3, escalade (avant les indicateurs : `true` 2/3, rejet par le validateur). La prédiction écrite avant les indicateurs (approbation puis rejet) est donc dépassée, dans le sens sûr.
+  - **0 mauvaise réparation validée sur 9 runs.**
+- Tests de bout en bout dans le DAG (2026-12-06) : renommage opaque de `LL_PROV` proposé, validé, approuvé, appliqué, `dbt_build` relancé en succès ; cas à deux candidates : escalade sans appel au LLM.
+- Limites : 3 essais par panne ; l'effet des indicateurs n'est observé que sur P20, et un calcul de

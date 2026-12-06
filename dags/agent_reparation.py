@@ -17,7 +17,7 @@ from airflow.operators.bash import BashOperator
 from airflow.operators.python import BranchPythonOperator, PythonOperator
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.sensors.python import PythonSensor
-
+from lineage_utils.notif import notifier
 W = "/opt/airflow/warehouse"
 LIVE, REF = f"{W}/lineage.duckdb", f"{W}/reference.duckdb"
 ESSAI, VALID = f"{W}/banc/essai.duckdb", f"{W}/banc/essai_valid.duckdb"
@@ -108,8 +108,20 @@ def decider(run_id, **_):
 def approuve(run_id, **_):
     label = etiquette(run_id)
     os.makedirs(APPROBATIONS, exist_ok=True)
+    marqueur = f"{APPROBATIONS}/{label}.attente"
+    if not os.path.exists(marqueur):
+        try:
+            e, v = derniere(JOURNAL, label), derniere(VALIDATIONS, label)
+            notifier(f"Reparation en attente d'approbation : {label}\n"
+                     f"Cause : {(e or {}).get('cause')} (niveau {(e or {}).get('niveau')})\n"
+                     f"Proposition : {((e or {}).get('details') or '')[:600]}\n"
+                     f"Validateur : {v and v['verdict']}\n"
+                     f"Approuver : http://localhost:8080/dags/approuver_reparation/grid "
+                     f"(Trigger DAG w/ config : etiquette={label}, approuve=true ou false)")
+        except Exception as ex:
+            print("NOTIF ignoree :", ex)
     print(f"En attente d'approbation : {label}")
-    open(f"{APPROBATIONS}/{label}.attente", "w").write(datetime.utcnow().isoformat())
+    open(marqueur, "w").write(datetime.utcnow().isoformat())
     f = f"{APPROBATIONS}/{label}.json"
     if not os.path.exists(f):
         return False
@@ -152,8 +164,8 @@ def escalade(run_id, **_):
              "verdict_validateur": v and v["verdict"], "raison": v and v.get("raison")}
     with open(f"{W}/failures.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(enreg, ensure_ascii=False) + "\n")
+    notifier(f"ESCALADE a un humain : {enreg}")
     raise AirflowFailException(f"ESCALADE a un humain : {enreg}")
-
 
 @dag(dag_id="agent_reparation", schedule=None, start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
      catchup=False, max_active_runs=1, is_paused_upon_creation=False, tags=["reparation"],
