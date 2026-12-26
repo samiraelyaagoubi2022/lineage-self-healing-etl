@@ -172,18 +172,6 @@ NOTES.md              journal détaillé et réserves
 - Promotion par remplacement du fichier `lineage.duckdb`, pas de retour arrière automatique.
 - Marquez ne voit pas le seed `dim_region` : l'analyse d'impact s'appuie alors sur dbt.
 
-## 10. Dépannage
 
-| Symptôme | Cause et solution |
-|---|---|
-| `service "airflow" is not running` | webserver trop lent au démarrage : `docker compose up -d airflow`, attendre 3 min |
-| `Could not set lock` | un autre processus écrit dans DuckDB : attendre la fin du run |
-| Run `queued` sans démarrer | DAG en pause : `airflow dags unpause <dag>` |
-| `panne introuvable` | `/tmp` vidé : recopier les YAML (section 6) |
-| Étiquette inconnue à l'approbation | attendre que le capteur soit en `up_for_reschedule` |
-
-## 11. Documentation
-
-`NOTES.md` (journal, réserves, incidents), `docs/analyse_impact_j9.md`, `docs/rapport_changements_simules_j9.md`, `docs/provenance.md`, `data/provenance/`.
 
 Projet pédagogique. Licence du code : à préciser. Données : ODbL (data.gov.ma).
