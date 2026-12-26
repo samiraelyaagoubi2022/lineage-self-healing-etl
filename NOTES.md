@@ -174,4 +174,4 @@ NOTES.md              journal détaillé et réserves
 
 
 
-Projet pédagogique. Licence du code : à préciser. Données : ODbL (data.gov.ma).
+
